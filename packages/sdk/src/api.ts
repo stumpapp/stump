@@ -22,6 +22,14 @@ import {
 import { GraphQLResponse } from './types/graphql'
 import { formatApiURL } from './utils'
 
+declare module 'axios' {
+	interface AxiosRequestConfig {
+		/** if present will skip the auto-refresh auth when configuring headers for a request */
+		skipAuthRefresh?: boolean
+		// ^ added because it can infinite recurse when each request triggers auto refresh
+	}
+}
+
 export type ApiVersion = 'v1' | 'v2'
 
 export type ApiParams = {
@@ -125,7 +133,14 @@ export class Api {
 		})
 
 		instance.interceptors.request.use(async (config) => {
-			config.headers = config.headers.concat(await this.getHeaders())
+			if (config.skipAuthRefresh) {
+				const authorizationHeader = config.headers.get('Authorization')
+				config.headers = config.headers.concat(this.customHeaders)
+				if (authorizationHeader) config.headers.set('Authorization', authorizationHeader)
+				// ^ typed as AxiosHeaderValue which includes null and false
+			} else {
+				config.headers = config.headers.concat(await this.getHeaders())
+			}
 			if (this._basicAuth) {
 				config.auth = this._basicAuth
 			}
@@ -152,7 +167,13 @@ export class Api {
 			withCredentials: this.configuration.authMethod === 'session',
 		})
 		instance.interceptors.request.use(async (config) => {
-			config.headers = config.headers.concat(await this.getHeaders())
+			if (config.skipAuthRefresh) {
+				const authorizationHeader = config.headers.get('Authorization')
+				config.headers = config.headers.concat(this.customHeaders)
+				if (authorizationHeader) config.headers.set('Authorization', authorizationHeader)
+			} else {
+				config.headers = config.headers.concat(await this.getHeaders())
+			}
 			if (this._basicAuth) {
 				config.auth = this._basicAuth
 			}

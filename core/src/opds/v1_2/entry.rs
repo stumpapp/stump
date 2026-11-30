@@ -289,6 +289,7 @@ impl IntoOPDSEntry for OPDSEntryBuilder<OPDSPublicationEntity> {
 			current_page_link_type.to_string(),
 			current_page.map(|page| page.to_string()),
 			last_read_at.map(|date| date.to_string()),
+			self.api_key.clone(),
 		);
 
 		let mib = self.data.media.size as f64 / (1024.0 * 1024.0);
@@ -375,6 +376,7 @@ mod tests {
 			"image/jpeg".to_string(),
 			Some("10".to_string()),
 			Some("2010-01-10T10:01:11Z".to_string()),
+			None,
 		);
 
 		let updated = DateTime::from_str("2010-01-10T10:01:11Z").unwrap();

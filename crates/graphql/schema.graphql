@@ -1151,6 +1151,11 @@ type LibraryConfig {
 	processThumbnailColorsEvenWithoutConfig: Boolean!
 	libraryId: String
 	"""
+	if true, will not have its content present in certain curated views (e.g., continue reading,
+	recently added, etc)
+	"""
+	excludeFromCuration: Boolean!
+	"""
 	the **relative path** to the directory where oneshots are stored,
 	relative to the library path. this is **not** a fully qualified path
 	"""
@@ -1172,6 +1177,7 @@ input LibraryConfigInput {
 	defaultLibraryViewMode: LibraryViewMode!
 	hideSeriesView: Boolean!
 	skipBookOverview: Boolean!
+	excludeFromCuration: Boolean!
 	thumbnailConfig: ImageProcessorOptionsInput
 	processThumbnailColorsEvenWithoutConfig: Boolean!
 	defaultReadingDir: ReadingDirection!
@@ -2538,6 +2544,7 @@ input PatchLibraryConfigInput {
 	defaultLibraryViewMode: LibraryViewMode
 	hideSeriesView: Boolean
 	skipBookOverview: Boolean
+	excludeFromCuration: Boolean
 	thumbnailConfig: ImageProcessorOptionsInput
 	processThumbnailColorsEvenWithoutConfig: Boolean
 	defaultReadingDir: ReadingDirection

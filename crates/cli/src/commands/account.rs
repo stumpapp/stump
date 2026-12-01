@@ -686,6 +686,7 @@ mod tests {
 			default_library_view_mode: Set(LibraryViewMode::Series),
 			hide_series_view: Set(false),
 			skip_book_overview: Set(false),
+			exclude_from_curation: Set(false),
 			process_thumbnail_colors_even_without_config: Set(false),
 			..Default::default()
 		}

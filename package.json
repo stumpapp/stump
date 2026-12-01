@@ -49,7 +49,7 @@
 		"citty": "^0.2.2",
 		"concurrently": "^10.0.6",
 		"eslint": "^9.39.1",
-		"eslint-config-prettier": "10.1.8",
+		"eslint-config-prettier": "10.1.9",
 		"eslint-plugin-react": "^7.37.5",
 		"eslint-plugin-react-hooks": "^7.1.1",
 		"eslint-plugin-simple-import-sort": "^12.1.1",

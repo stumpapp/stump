@@ -32,7 +32,7 @@
 		"dev:desktop": "concurrently -n server,desktop -c green.bold,blue.bold \"cargo run -p stump_server\" \"yarn desktop dev\"",
 		"dev:web": "concurrently -n server,web -c green.bold,blue.bold \"cargo run -p stump_server\" \"yarn web dev\"",
 		"dev:expo": "concurrently -n server,expo -c green.bold,blue.bold \"cargo run -p stump_server\" \"yarn expo dev\"",
-		"format": "lerna run format --stream --parallel",
+		"format": "oxfmt --write . && yarn expo ios:format && yarn expo android:format",
 		"release": "node scripts/release/bump-version.mjs",
 		"clean": "lerna run clean",
 		"graphql": "lerna run --scope @stump/graphql"
@@ -59,6 +59,7 @@
 		"husky": "^9.1.7",
 		"lerna": "^9.0.7",
 		"lint-staged": "^15.2.10",
+		"oxfmt": "0.81.0",
 		"patch-package": "^8.0.1",
 		"prettier": "^3.7.4",
 		"prettier-plugin-tailwindcss": "^0.7.2",
@@ -81,7 +82,7 @@
 	},
 	"lint-staged": {
 		"*.{js,jsx,ts,tsx,mjs,cjs,mts,md,json}": [
-			"prettier --config prettier.config.js --write"
+			"oxfmt --write"
 		],
 		"*.rs": [
 			"cargo fmt --all --"

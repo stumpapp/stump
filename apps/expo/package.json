@@ -19,7 +19,7 @@
 		"postinstall": "npx tailwindcss -i ./global.css -o ./node_modules/.cache/nativewind/global.css",
 		"android:format": "ktlint --format \"./modules/**/*.kt\"",
 		"ios:format": "swiftformat ./modules",
-		"ts:format": "prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"ts:format": "oxfmt --write .",
 		"format": "yarn ts:format && yarn ios:format && yarn android:format",
 		"clean": "rimraf .expo node_modules ios android"
 	},

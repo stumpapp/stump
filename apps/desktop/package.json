@@ -18,7 +18,7 @@
 		"build:mac-arm": "tauri build --target aarch64-apple-darwin",
 		"build:win": "tauri build --target x86_64-pc-windows-msvc",
 		"build:linux": "tauri build --target x86_64-unknown-linux-gnu",
-		"format": "eslint --fix . && prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"format": "oxfmt --write .",
 		"clean": "yarn exec rimraf node_modules"
 	},
 	"dependencies": {

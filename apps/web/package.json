@@ -11,7 +11,7 @@
 		"build": "vite build",
 		"e2e": "playwright test",
 		"e2e:install": "playwright install --with-deps chromium",
-		"format": "eslint --fix . && prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"format": "oxfmt --write .",
 		"clean": "rimraf node_modules"
 	},
 	"dependencies": {

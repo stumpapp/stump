@@ -10,7 +10,7 @@
 	"scripts": {
 		"check-types": "tsc --noEmit",
 		"lint": "eslint .",
-		"format": "eslint --fix . && prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"format": "oxfmt --write .",
 		"test": "vitest run"
 	},
 	"license": "MIT",

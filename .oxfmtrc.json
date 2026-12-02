@@ -1,0 +1,41 @@
+{
+	"printWidth": 100,
+	"semi": false,
+	"singleQuote": true,
+	"tabWidth": 2,
+	"trailingComma": "all",
+	"useTabs": true,
+	"sortPackageJson": false,
+	"sortTailwindcss": {
+		"stylesheet": "./packages/components/tailwind/preset.css",
+		"functions": ["cn"]
+	},
+	"ignorePatterns": [
+		"generated.ts",
+		"*-lock.*",
+		"node_modules",
+		"target",
+		"dist",
+		"dev-dist",
+		"build",
+		".next",
+		".expo",
+		"*.hbs",
+		"packages/i18n/src/locales/*.json",
+		"crates/i18n/locales/*.json",
+		"CHANGELOG.md",
+		"/src-tauri/capabilities/*.json",
+		"/src-tauri/gen/*.json",
+		"packages/graphql/src/client/*.ts",
+		"apps/expo/assets/**/*.json",
+		"apps/expo/drizzle/*",
+		"apps/expo/components/emoji/data.json",
+		"apps/expo/android/*",
+		"apps/expo/ios/*",
+		"apps/expo/modules/**/android/*",
+		"apps/expo/modules/**/ios/*",
+		"*.aab",
+		"*.apk",
+		"*.ipa"
+	]
+}

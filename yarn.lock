@@ -18459,7 +18459,6 @@ react-native-easing-gradient@^1.1.1:
   resolved "https://registry.yarnpkg.com/react-native-easing-gradient/-/react-native-easing-gradient-1.1.1.tgz#8d099795d7a0065e67d37a8489bffe354ffb94fa"
   integrity sha512-KrGU97kPTMrLNzVXxFirFMgl65uo70gVNoKw2OngDzcDfoswb648I3ggeCnoY+JgMWkPyx4LlG7n3ZNgSPFnLw==
 
-
 react-native-enriched-markdown@^1.1.1:
   version "1.1.1"
   resolved "https://registry.yarnpkg.com/react-native-enriched-markdown/-/react-native-enriched-markdown-1.1.1.tgz#1ff36aedb6af1e5d096f2fc1a6311979ec4ca082"
@@ -18574,10 +18573,10 @@ react-native-svg@15.16.0:
     css-select "^5.1.0"
     css-tree "^1.1.3"
 
-react-native-turbo-image@^1.24.1:
-  version "1.24.1"
-  resolved "https://registry.yarnpkg.com/react-native-turbo-image/-/react-native-turbo-image-1.24.1.tgz#45db8b8e5958835bf985591b333c78c2f8e49f0e"
-  integrity sha512-Sj41a3WfZJvg/J+oC9KEjjLr/EFlLQqCDzyw2HU+mrA342drIfpS9oe7AZr+arzGS8hJpaey2xL2OmEGypZ54g==
+react-native-turbo-image@^1.24.5:
+  version "1.24.5"
+  resolved "https://registry.yarnpkg.com/react-native-turbo-image/-/react-native-turbo-image-1.24.5.tgz#bc580c3fde0c220d86d6570108fc4941e0dbd541"
+  integrity sha512-DorKAzDWetORrfIy5xHq5eTCi5KXV6upr7YVwzy9cui9CxKnVl6Ui5yS9kX+H1Jgydd+Frpv5NJ2fk502NGpQg==
 
 react-native-web@^0.21.4:
   version "0.21.4"

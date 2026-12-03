@@ -9,7 +9,7 @@
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",
-		"lint": "eslint .",
+		"lint": "oxlint .",
 		"format": "oxfmt --write .",
 		"storybook": "storybook dev",
 		"build-storybook": "storybook build",

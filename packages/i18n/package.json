@@ -8,7 +8,7 @@
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",
-		"lint": "eslint .",
+		"lint": "oxlint .",
 		"format": "oxfmt --write .",
 		"clean": "rimraf node_modules"
 	},

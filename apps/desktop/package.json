@@ -6,7 +6,7 @@
 	"scripts": {
 		"test": "vitest run",
 		"check-types": "tsc --noEmit",
-		"lint": "eslint .",
+		"lint": "oxlint .",
 		"tauri": "tauri",
 		"start": "tauri dev --no-watch",
 		"start-bundled": "yarn tauri dev --no-watch",

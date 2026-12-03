@@ -10,6 +10,7 @@
 		"start": "node .output/server/index.mjs",
 		"preview": "vite preview",
 		"types:check": "fumadocs-mdx && tsc --noEmit",
+		"lint": "oxlint .",
 		"postinstall": "fumadocs-mdx"
 	},
 	"dependencies": {

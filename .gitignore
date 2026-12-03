@@ -4,7 +4,7 @@ logs/
 !packages/browser/**/logs/
 *.log
 
-.eslintcache
+
 .idea
 .npm
 .vscode/**/*

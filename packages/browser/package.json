@@ -102,7 +102,7 @@
 		"@vitejs/plugin-react": "^6.1.0",
 		"cross-fetch": "^4.0.0",
 		"jsdom": "^26.0.0",
-		"typescript": "^5.4.5",
+		"typescript": "^6.0.3",
 		"vite": "^8.3.5",
 		"vitest": "^4.1.11"
 	}

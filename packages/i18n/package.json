@@ -14,7 +14,7 @@
 	},
 	"license": "MIT",
 	"devDependencies": {
-		"typescript": "^5.4.5"
+		"typescript": "^6.0.3"
 	},
 	"dependencies": {
 		"date-fns": "^4.1.0",

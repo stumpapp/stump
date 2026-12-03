@@ -18,7 +18,7 @@
 		"@types/qs": "^6.15.1",
 		"fast-xml-parser": "^5.11.2",
 		"ts-essentials": "^10.2.0",
-		"typescript": "^5.4.5",
+		"typescript": "^6.0.3",
 		"vitest": "^4.1.11"
 	},
 	"dependencies": {

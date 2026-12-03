@@ -27,7 +27,7 @@
 		"@types/deep-equal": "^1.0.4",
 		"@types/node": "^20.12.7",
 		"@types/react": "^19.0.0",
-		"typescript": "^5.4.5",
+		"typescript": "^6.0.3",
 		"vitest": "^4.1.11"
 	},
 	"peerDependencies": {

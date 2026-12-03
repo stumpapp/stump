@@ -144,6 +144,9 @@
 		"vitest": "^4.1.11"
 	},
 	"private": true,
+	"installConfig": {
+		"hoistingLimits": "workspaces"
+	},
 	"expo": {
 		"install": {
 			"exclude": [

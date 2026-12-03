@@ -5,16 +5,11 @@
 	"author": "Aaron Leopold <aaronleopold1221@gmail.com>",
 	"license": "SEE README.md",
 	"private": true,
-	"workspaces": {
-		"packages": [
-			"apps/*",
-			"docs",
-			"packages/*"
-		],
-		"nohoist": [
-			"apps/expo"
-		]
-	},
+	"workspaces": [
+		"apps/*",
+		"docs",
+		"packages/*"
+	],
 	"scripts": {
 		"prepare": "husky",
 		"postinstall": "patch-package",
@@ -83,7 +78,7 @@
 	"engines": {
 		"node": ">=20.0.0"
 	},
-	"packageManager": "yarn@1.22.21",
+	"packageManager": "yarn@4.19.0",
 	"yarn": {
 		"peerDependencyRules": {
 			"ignoreMissing": [

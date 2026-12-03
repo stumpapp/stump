@@ -8,6 +8,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
 	plugins: [react()],
 	resolve: {
+		dedupe: ['react-router'],
 		alias: {
 			'@': path.resolve(__dirname, './src'),
 		},

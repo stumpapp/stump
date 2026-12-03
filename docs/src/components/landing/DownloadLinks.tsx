@@ -27,7 +27,7 @@ const linkVariants = {
 		transition: {
 			duration: 0.6,
 			delay: BASE_DELAY + index * 0.08,
-			ease: [0.33, 1, 0.68, 1],
+			ease: [0.33, 1, 0.68, 1] as const,
 		},
 	}),
 }
@@ -37,7 +37,7 @@ const hoverVariants = {
 		scale: 1.05,
 		transition: {
 			duration: 0.3,
-			ease: [0.33, 1, 0.68, 1],
+			ease: [0.33, 1, 0.68, 1] as const,
 		},
 	},
 	tap: {

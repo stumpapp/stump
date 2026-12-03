@@ -17,10 +17,12 @@
 		"@stump/sdk": "*",
 		"@tanstack/react-query": "^5.101.0",
 		"axios": "^1.16.1",
+		"colorjs.io": "^0.5.2",
 		"deep-equal": "^2.2.3",
 		"immer": "^10.0.4",
 		"react-use-websocket": "^4.8.1",
 		"ts-pattern": "^5.7.0",
+		"zod": "^4.6.7",
 		"zustand": "^5.0.12"
 	},
 	"devDependencies": {

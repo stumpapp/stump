@@ -113,7 +113,7 @@ export default function Screen() {
 		[id, downloadSeries],
 	)
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const store = useRef(createBookFilterStore({}, SERIES_POSITION_SORT)).current
 	const { filters, sort, resetFilters } = useStore(
 		store,

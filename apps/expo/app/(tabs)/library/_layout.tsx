@@ -23,7 +23,7 @@ export default function Screen() {
 	const { t } = useTranslate()
 	const animationEnabled = usePreferencesStore((state) => !state.reduceAnimations)
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const store = useRef(createSelectionStore()).current
 
 	const isSelecting = useStore(store, (state) => state.isSelecting)

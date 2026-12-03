@@ -642,7 +642,7 @@ export default function Screen() {
 		},
 		// this should be fine, but in practice we will see. i'd prefer to avoid needless pushes
 		// if we can, and spamming the navigation bar visibility
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[bookId],
 	)
 

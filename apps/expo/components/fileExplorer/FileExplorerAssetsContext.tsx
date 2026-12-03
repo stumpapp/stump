@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
+/* oxlint-disable typescript/no-require-imports */
 import * as Sentry from '@sentry/react-native'
 import { Asset, useAssets } from 'expo-asset'
 import { createContext, type ReactNode, useContext, useEffect } from 'react'

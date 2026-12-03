@@ -73,7 +73,14 @@
 		"no-unsafe-optional-chaining": "error",
 		"no-unused-labels": "error",
 		"no-unused-private-class-members": "error",
-		"no-unused-vars": "error",
+		"no-unused-vars": [
+			"error",
+			{
+				// empty to override defaults which allow _ prefix for
+				// unused vars, i'd rather error with manual suppress to remember
+				// to clean up (easier to search for supress than _ prefix)
+			}
+		],
 		"no-useless-backreference": "error",
 		"no-useless-catch": "error",
 		"no-useless-escape": "error",

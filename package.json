@@ -20,6 +20,7 @@
 		"postinstall": "patch-package",
 		"setup": "yarn && yarn web build",
 		"lint": "oxlint . && yarn check-types",
+		"lint:fix": "oxlint --fix .",
 		"check-types": "lerna run check-types --stream --parallel",
 		"test": "lerna run test",
 		"client": "lerna run --scope @stump/client",

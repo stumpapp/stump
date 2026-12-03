@@ -2,6 +2,7 @@
 import * as Primitive from '@radix-ui/react-collapsible'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
+
 import { cn } from '../../lib/cn'
 
 export const Collapsible = Primitive.Root

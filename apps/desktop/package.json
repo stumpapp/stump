@@ -22,16 +22,25 @@
 		"clean": "yarn exec rimraf node_modules"
 	},
 	"dependencies": {
+		"@hookform/resolvers": "^7.0.1",
 		"@stump/browser": "*",
 		"@stump/client": "*",
 		"@stump/sdk": "*",
 		"@tanstack/react-query": "^5.101.0",
 		"@tauri-apps/plugin-os": "2.3.2",
 		"@tauri-apps/plugin-store": "2.4.4",
+		"lucide-react": "=0.428.0",
+		"overlayscrollbars": "^2.10.0",
 		"react": "^19.0.0",
 		"react-dom": "^19.0.0",
+		"react-error-boundary": "^4.0.13",
+		"react-hook-form": "^7.74.0",
 		"react-router": "^8.3.1",
-		"sonner": "^2.0.7"
+		"sonner": "^2.0.7",
+		"ts-pattern": "^5.7.0",
+		"uuid": "^14.0.3",
+		"zod": "^4.6.7",
+		"zustand": "^5.0.12"
 	},
 	"devDependencies": {
 		"@rolldown/plugin-babel": "^0.2.3",
@@ -46,6 +55,6 @@
 		"typescript": "^6.0.3",
 		"vite": "^8.3.5",
 		"vite-plugin-tsconfig-paths": "^1.4.1",
-		"vitest": "^4.1.11"
+		"vitest": "^5.1.2"
 	}
 }

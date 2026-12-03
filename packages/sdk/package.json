@@ -20,7 +20,7 @@
 		"fast-xml-parser": "^5.11.2",
 		"ts-essentials": "^10.2.0",
 		"typescript": "^6.0.3",
-		"vitest": "^4.1.11"
+		"vitest": "^5.1.2"
 	},
 	"dependencies": {
 		"axios": "^1.16.1",

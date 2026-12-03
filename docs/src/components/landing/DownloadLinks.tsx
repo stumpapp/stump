@@ -83,7 +83,7 @@ export default function DownloadLinks() {
 
 type Link = {
 	href: string
-	icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
+	icon: React.ElementType
 	title: string
 	disabled?: boolean
 }

@@ -62,9 +62,9 @@ export function Tabs({
 	const valueToIdMap = useMemo(() => new Map<string, string>(), [])
 	const [value, setValue] =
 		_value === undefined
-			? // eslint-disable-next-line react-hooks/rules-of-hooks -- not supposed to change controlled/uncontrolled
+			? // oxlint-disable-next-line react/rules-of-hooks -- not supposed to change controlled/uncontrolled
 				useState(defaultValue)
-			: // eslint-disable-next-line react-hooks/rules-of-hooks -- not supposed to change controlled/uncontrolled
+			: // oxlint-disable-next-line react/rules-of-hooks -- not supposed to change controlled/uncontrolled
 				[_value, useEffectEvent((v: string) => _onValueChange?.(v))]
 
 	useLayoutEffect(() => {

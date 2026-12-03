@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
+/* oxlint-disable no-unused-vars */
 
 import { IconButton } from '@stump/components'
 import { ComponentProps, forwardRef } from 'react'

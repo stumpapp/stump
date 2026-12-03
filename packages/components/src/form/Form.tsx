@@ -5,7 +5,7 @@ import { cn } from '../utils'
 
 export type FormProps<
 	TFieldValues extends FieldValues,
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	// oxlint-disable-next-line typescript/no-explicit-any
 	TContext = any,
 	TTransformedValues = TFieldValues,
 > = {
@@ -16,7 +16,7 @@ export type FormProps<
 
 export function Form<
 	TFieldValues extends FieldValues,
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	// oxlint-disable-next-line typescript/no-explicit-any
 	TContext = any,
 	TTransformedValues = TFieldValues,
 >({

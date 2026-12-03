@@ -128,7 +128,7 @@ export function Tab({ value, ...props }: TabProps) {
 	const { items } = useTabContext()
 	const resolved =
 		value ??
-		// eslint-disable-next-line react-hooks/rules-of-hooks -- `value` is not supposed to change
+		// oxlint-disable-next-line react/rules-of-hooks -- `value` is not supposed to change
 		items?.at(useCollectionIndex())
 	if (!resolved)
 		throw new Error(

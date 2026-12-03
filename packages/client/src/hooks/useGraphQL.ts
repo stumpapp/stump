@@ -212,7 +212,7 @@ export function useDetachedGraphQLMutation<TResult, TVariables>(
 				sdk,
 				error,
 			})
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			// oxlint-disable-next-line typescript/no-explicit-any
 			options?.onError?.(error, variables, noop, context as any)
 		},
 	})
@@ -259,7 +259,7 @@ export function useGraphQLUploadMutation<TResult, TVariables>(
 				onUnauthenticatedResponse,
 				onConnectionWithServerChanged,
 			})
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			// oxlint-disable-next-line typescript/no-explicit-any
 			options?.onError?.(error, variables, noop, context as any)
 		},
 	})
@@ -313,11 +313,11 @@ export function useSuspenseGraphQL<TResult, TVariables>(
  */
 export function useSuspenseGraphQLQueries<TQueries extends readonly unknown[]>(queries: {
 	[TQueryIndex in keyof TQueries]: {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		// oxlint-disable-next-line typescript/no-explicit-any
 		document: TypedDocumentString<TQueries[TQueryIndex], any>
 		queryKey: QueryKey
 		// @ts-expect-error: This is OK
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		// oxlint-disable-next-line typescript/no-explicit-any
 		variables?: TQueries[TQueryIndex]['document'] extends TypedDocumentString<any, infer TVar>
 			? TVar extends Record<string, never>
 				? never

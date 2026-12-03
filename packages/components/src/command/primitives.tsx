@@ -42,7 +42,7 @@ const CommandInput = React.forwardRef<ElementRef<typeof CommandPrimitive.Input>,
 	({ className, iconClassName, wrapperClassName, ...props }, ref) => (
 		<div
 			className={cn('px-4 flex items-center rounded-md border border-border', wrapperClassName)}
-			// eslint-disable-next-line react/no-unknown-property
+			// oxlint-disable-next-line react/no-unknown-property
 			cmdk-input-wrapper=""
 		>
 			<Search

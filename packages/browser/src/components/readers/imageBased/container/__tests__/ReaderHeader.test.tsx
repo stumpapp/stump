@@ -35,6 +35,15 @@ vi.mock('../TimerMenu', () => ({
 }))
 
 describe('ReaderHeader', () => {
+	const originalConsoleError = console.error
+	beforeAll(() => {
+		console.error = vi.fn()
+	})
+
+	afterAll(() => {
+		console.error = originalConsoleError
+	})
+
 	beforeEach(() => {
 		vi.mocked(useFullscreen).mockReturnValue({
 			disableFullscreen: vi.fn(async () => undefined),

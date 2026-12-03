@@ -65,6 +65,15 @@ const createReaderContext = (): IImageBaseReaderContext => ({
 })
 
 describe('NextInSeries', () => {
+	const originalConsoleError = console.error
+	beforeAll(() => {
+		console.error = vi.fn()
+	})
+
+	afterAll(() => {
+		console.error = originalConsoleError
+	})
+
 	beforeEach(() => {
 		vi.mocked(useMediaMatch).mockReturnValue(true)
 		vi.mocked(usePaths).mockReturnValue({

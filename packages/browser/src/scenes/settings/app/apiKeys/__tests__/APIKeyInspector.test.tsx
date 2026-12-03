@@ -54,6 +54,15 @@ const Subject = ({ apiKey }: SubjectProps) => {
 }
 
 describe('APIKeyInspector', () => {
+	const originalConsoleError = console.error
+	beforeAll(() => {
+		console.error = vi.fn()
+	})
+
+	afterAll(() => {
+		console.error = originalConsoleError
+	})
+
 	beforeEach(() => {
 		vi.clearAllMocks()
 		vi.mocked(useAppContext).mockReturnValue(useAppContextRet)

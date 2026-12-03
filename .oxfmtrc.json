@@ -27,6 +27,7 @@
 		"/src-tauri/capabilities/*.json",
 		"/src-tauri/gen/*.json",
 		"packages/graphql/src/client/*.ts",
+		"crates/graphql/schema.graphql",
 		"apps/expo/assets/**/*.json",
 		"apps/expo/drizzle/*",
 		"apps/expo/components/emoji/data.json",

@@ -17,11 +17,11 @@ export function SyncIcon({ status, size = 16 }: SyncIconProps) {
 	)
 }
 
-// FIXME: can't use these icons or apple will be angry >:(
+// Note: i don't really like these but cannot use icloud bc apple is annoying. i hope you see this apple!!
 const ICONS: Record<SyncIconProps['status'], React.ComponentProps<typeof Image>['systemName']> = {
-	CONFLICT: 'exclamationmark.icloud.fill',
-	ERROR: 'xmark.icloud.fill',
-	SYNCED: 'checkmark.icloud.fill',
+	CONFLICT: 'exclamationmark.triangle.fill',
+	ERROR: 'xmark.octagon.fill',
+	SYNCED: 'checkmark.circle.fill',
 	SYNCING: 'arrow.triangle.2.circlepath',
-	UNSYNCED: 'icloud.slash.fill',
+	UNSYNCED: 'clock.arrow.trianglehead.2.counterclockwise.rotate.90',
 }

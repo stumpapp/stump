@@ -23,3 +23,9 @@ export { default as ThumbnailPlaceholder } from './ThumbnailPlaceholder'
 export { default as ThumbnailRatio } from './ThumbnailRatio'
 export { default as ThumbnailResizeMode } from './ThumbnailResizeMode'
 export { default as TintListBackground } from './TintListBackground'
+
+// TODO: group these ^ according to the cards which group them
+// which would leave just the ones below exported
+
+export { ReadingPreferences } from './ReadingPreferences'
+export { UiPreferences } from './UiPreferences'

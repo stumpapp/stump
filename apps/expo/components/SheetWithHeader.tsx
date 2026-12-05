@@ -38,6 +38,7 @@ export default function SheetWithHeader({
 	onDidPresent,
 	onDidDismiss,
 	backgroundColorData,
+	style,
 	...props
 }: Props) {
 	const colors = useColors()
@@ -66,6 +67,7 @@ export default function SheetWithHeader({
 			style={{
 				flex: 1,
 				paddingBottom: insets.bottom,
+				...style,
 			}}
 			insetAdjustment="automatic"
 			header={

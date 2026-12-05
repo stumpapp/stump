@@ -66,7 +66,10 @@ public class VolumeListenerModule: Module {
             print("[VolumeListener] Failed to configure AVAudioSession: \(error)")
         }
 
-        originalVolume = AVAudioSession.sharedInstance().outputVolume
+        // if not nil -> restore is still pending, so _hypothetically_ outputVolume is the bumped level
+        if volumeView == nil {
+            originalVolume = AVAudioSession.sharedInstance().outputVolume
+        }
 
         // it took me 16 clicks to get from muted (0) to max volume (1) on my phone. i am going
         // to assume that is standard and use it as the base for calculating a "safe" volume to
@@ -120,7 +123,10 @@ public class VolumeListenerModule: Module {
         if let slider = volumeView?.subviews.first(where: { $0 is UISlider }) as? UISlider {
             slider.value = originalVolume
         }
-        teardownVolumeView()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self, self.volumeObservation == nil else { return }
+            self.teardownVolumeView()
+        }
     }
 
     private func setupVolumeView() {

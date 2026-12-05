@@ -13,7 +13,7 @@ import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useKeepAwake } from 'expo-keep-awake'
 import { useLocalSearchParams } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
 	ImageBasedReader,
@@ -280,9 +280,13 @@ export default function Screen() {
 	const { sdk } = useSDK()
 	const {
 		data: { mediaById: book },
-	} = useSuspenseGraphQL(query, ['readBook', bookId], {
-		id: bookId,
+	} = useSuspenseGraphQL(query, ['readBook', bookId], { id: bookId }, { gcTime: 0 })
+
+	const [initialReadiumLocator] = useState(() => {
+		const locator = book?.readProgress?.locator
+		return incognito || !locator ? undefined : intoReadiumLocator(locator)
 	})
+
 	const queryClient = useQueryClient()
 	const deviceId = useDeviceId()
 
@@ -666,13 +670,12 @@ export default function Screen() {
 	if (!book || isLoadingRecord) return null
 
 	if (book.extension.match(EBOOK_EXTENSION)) {
-		const initialLocator = incognito ? undefined : book.readProgress?.locator || undefined
-
 		return (
 			<ReadiumReader
+				key={book.id}
 				book={book}
 				timer={timer}
-				initialLocator={initialLocator ? intoReadiumLocator(initialLocator) : undefined}
+				initialLocator={initialReadiumLocator}
 				incognito={incognito}
 				onLocationChanged={onLocationChanged}
 				onReachedEnd={onReachedEnd}

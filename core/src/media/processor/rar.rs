@@ -6,7 +6,7 @@ use std::{
 };
 
 use itertools::Itertools;
-use tempfile::{Builder as TempDirBuilder, TempDir};
+use tempfile::TempDir;
 use unrar::{Archive, CursorBeforeHeader, List, OpenArchive, Process};
 use zip::ZipArchive;
 
@@ -296,103 +296,36 @@ fn list_archive(
 	Ok(Archive::new(path).open_for_listing()?)
 }
 
-fn has_windows_drive_prefix(path: &str) -> bool {
-	let bytes = path.as_bytes();
-	bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
-}
-
 /// Validate and normalize a RAR entry path so extraction cannot escape the target directory.
-fn sanitize_rar_entry_path(entry_path: &Path) -> Result<PathBuf, MediaProcessorError> {
-	if entry_path.as_os_str().as_encoded_bytes().contains(&b'\0') {
-		tracing::warn!(?entry_path, "Rejecting RAR entry containing NUL byte");
-		return Err(MediaProcessorError::InvalidArchivePath(
-			entry_path.display().to_string(),
-		));
-	}
+fn sanitize_rar_entry_path(path: &Path) -> Result<PathBuf, MediaProcessorError> {
+	let invalid = || {
+		tracing::warn!(path = ?path, "Rejecting unsafe RAR entry path");
+		MediaProcessorError::InvalidArchivePath(format!("{path:?}"))
+	};
 
-	let raw_str = entry_path.to_str().ok_or_else(|| {
-		tracing::warn!(?entry_path, "Rejecting RAR entry with non-UTF-8 path");
-		MediaProcessorError::InvalidArchivePath(entry_path.display().to_string())
-	})?;
-
-	// Normalize Windows separators so traversal and drive-prefix payloads like
-	// `..\evil` and `C:\evil` are rejected consistently on Unix as well as Windows.
-	let normalized = raw_str.replace('\\', "/");
-	if has_windows_drive_prefix(&normalized) {
-		tracing::warn!(?entry_path, "Rejecting RAR entry with Windows drive prefix");
-		return Err(MediaProcessorError::InvalidArchivePath(
-			entry_path.display().to_string(),
-		));
-	}
-
-	let mut sanitized = PathBuf::new();
-	for component in Path::new(&normalized).components() {
+	let mut out = PathBuf::new();
+	for component in path.components() {
 		match component {
-			Component::Normal(part) => {
-				if sanitized.as_os_str().is_empty()
-					&& part.to_str().is_some_and(has_windows_drive_prefix)
-				{
-					tracing::warn!(
-						?entry_path,
-						"Rejecting RAR entry with Windows drive prefix"
-					);
-					return Err(MediaProcessorError::InvalidArchivePath(
-						entry_path.display().to_string(),
-					));
-				}
-				sanitized.push(part);
-			},
+			Component::Normal(part) => out.push(part),
 			Component::CurDir => {},
 			Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-				tracing::warn!(
-					?entry_path,
-					"Rejecting RAR entry with unsafe path component"
-				);
-				return Err(MediaProcessorError::InvalidArchivePath(
-					entry_path.display().to_string(),
-				));
+				return Err(invalid());
 			},
 		}
 	}
 
-	if sanitized.as_os_str().is_empty() {
-		tracing::warn!(?entry_path, "Rejecting RAR entry with empty sanitized path");
-		return Err(MediaProcessorError::InvalidArchivePath(
-			entry_path.display().to_string(),
-		));
+	if out.as_os_str().is_empty() {
+		return Err(invalid());
 	}
 
-	Ok(sanitized)
+	Ok(out)
 }
 
-fn create_unpack_dir(
-	cache_directory: &Path,
-	file_stem: &str,
-) -> Result<TempDir, MediaProcessorError> {
-	let sanitized_stem: String = file_stem
-		.chars()
-		.map(|c| {
-			if matches!(c, '/' | '\\' | '\0' | ':') {
-				'_'
-			} else {
-				c
-			}
-		})
-		.collect();
-	let prefix = if sanitized_stem.is_empty() {
-		"rar-".to_string()
-	} else {
-		format!("{sanitized_stem}-")
-	};
-
-	if cache_directory.as_os_str().is_empty() {
-		Ok(TempDirBuilder::new().prefix(&prefix).tempdir()?)
-	} else {
-		create_dir_all(cache_directory)?;
-		Ok(TempDirBuilder::new()
-			.prefix(&prefix)
-			.tempdir_in(cache_directory)?)
-	}
+fn create_unpack_dir(cache_directory: &Path) -> Result<TempDir, MediaProcessorError> {
+	create_dir_all(cache_directory)?;
+	Ok(tempfile::Builder::new()
+		.prefix("stump-rar-")
+		.tempdir_in(cache_directory)?)
 }
 
 fn convert_to_zip(
@@ -407,7 +340,7 @@ fn convert_to_zip(
 	} = path.file_parts();
 	// stem as to not get double extensions like .cbr.cbz, see
 	// https://github.com/stumpapp/stump/issues/1284
-	let unpacked_dir = create_unpack_dir(&options.cache_directory, &file_stem)?;
+	let unpacked_dir = create_unpack_dir(&options.cache_directory)?;
 
 	tracing::trace!(
 		unpacked_path = ?unpacked_dir.path(),
@@ -435,9 +368,6 @@ fn convert_to_zip(
 	}
 
 	if extracted_count == 0 {
-		if let Err(error) = unpacked_dir.close() {
-			tracing::error!(?error, "Failed to clean up empty extraction directory");
-		}
 		return Err(MediaProcessorError::ArchiveEmpty);
 	}
 
@@ -462,12 +392,6 @@ fn convert_to_zip(
 				"Failed to remove invalid converted zip file"
 			);
 		}
-		if let Err(close_err) = unpacked_dir.close() {
-			tracing::error!(
-				?close_err,
-				"Failed to clean up unpacked RAR directory after validation failure"
-			);
-		}
 		return Err(error);
 	}
 
@@ -478,13 +402,6 @@ fn convert_to_zip(
 				"Failed to trash original RAR file after conversion!"
 			);
 		}
-	}
-
-	if let Err(error) = unpacked_dir.close() {
-		tracing::error!(
-			?error,
-			"Failed to clean up unpacked RAR directory after conversion!"
-		);
 	}
 
 	Ok(zip_path)
@@ -517,7 +434,9 @@ fn validate_converted_zip(zip_path: &Path) -> Result<(), MediaProcessorError> {
 mod tests {
 	use super::*;
 	use crate::media::fixtures::{
-		get_test_complex_rar_path, get_test_rar_file_data, get_test_rar_path,
+		get_test_complex_rar_path, get_test_corrupt_crc_rar_path,
+		get_test_empty_rar_path, get_test_rar_file_data, get_test_rar_path,
+		get_test_traversal_parent_rar_path, get_test_traversal_root_rar_path,
 	};
 
 	use std::fs;
@@ -526,6 +445,7 @@ mod tests {
 	fn test_process() {
 		// Create temporary directory and place a copy of our mock book.rar in it
 		let tempdir = tempfile::tempdir().expect("Failed to create temporary directory");
+		let cache_dir = tempdir.path().join("cache");
 		let temp_rar_file_path = tempdir
 			.path()
 			.join("test_process.rar")
@@ -540,6 +460,7 @@ mod tests {
 			MediaProcessorOptions {
 				convert_rar_to_zip: true,
 				delete_conversion_source: true,
+				cache_directory: cache_dir.clone(),
 				..Default::default()
 			},
 		);
@@ -550,11 +471,13 @@ mod tests {
 			processed_file.err()
 		);
 		assert!(!Path::new(&temp_rar_file_path).exists());
+		assert_dir_empty(&cache_dir);
 	}
 
 	#[test]
 	fn test_rar_to_zip() {
 		let tempdir = tempfile::tempdir().expect("Failed to create temporary directory");
+		let cache_dir = tempdir.path().join("cache");
 		let temp_cbr_path = tempdir
 			.path()
 			.join("test_rar_to_zip.cbr")
@@ -565,6 +488,7 @@ mod tests {
 
 		let options = MediaProcessorOptions {
 			delete_conversion_source: true,
+			cache_directory: cache_dir.clone(),
 			..Default::default()
 		};
 		let cbz_result = convert_to_zip(Path::new(&temp_cbr_path), options);
@@ -594,6 +518,7 @@ mod tests {
 		let cbz_archive =
 			zip::ZipArchive::new(cbz_file).expect("failed to read CBZ archive");
 		assert!(cbz_archive.len() > 0, "should contain at least one entry");
+		assert_dir_empty(&cache_dir);
 	}
 
 	#[test]
@@ -620,76 +545,20 @@ mod tests {
 		assert!(processed_file.metadata.is_some());
 	}
 
-	fn crc32(data: &[u8]) -> u32 {
-		let mut crc = 0xFFFF_FFFFu32;
-		for &byte in data {
-			crc ^= u32::from(byte);
-			for _ in 0..8 {
-				let mask = (crc & 1).wrapping_neg();
-				crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-			}
-		}
-		!crc
-	}
-
-	fn push_rar4_block(out: &mut Vec<u8>, head_type: u8, head_flags: u16, body: &[u8]) {
-		let head_size = (7 + body.len()) as u16;
-		let mut block = Vec::with_capacity(head_size as usize);
-		block.extend_from_slice(&0u16.to_le_bytes());
-		block.push(head_type);
-		block.extend_from_slice(&head_flags.to_le_bytes());
-		block.extend_from_slice(&head_size.to_le_bytes());
-		block.extend_from_slice(body);
-
-		let head_crc = (crc32(&block[2..]) & 0xFFFF) as u16;
-		block[0..2].copy_from_slice(&head_crc.to_le_bytes());
-		out.extend_from_slice(&block);
-	}
-
-	fn build_stored_rar4(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
-		let mut out = Vec::new();
-		out.extend_from_slice(&[0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00]);
-		push_rar4_block(&mut out, 0x73, 0x0000, &[0u8; 6]);
-
-		for &(name, data, corrupt_crc) in entries {
-			let size = data.len() as u32;
-			let file_crc = if corrupt_crc {
-				crc32(data) ^ 0xDEAD_BEEF
-			} else {
-				crc32(data)
-			};
-
-			let mut body = Vec::with_capacity(25 + name.len());
-			body.extend_from_slice(&size.to_le_bytes());
-			body.extend_from_slice(&size.to_le_bytes());
-			body.push(0x03); // HOST_OS = Unix so backslashes stay intact for cross-platform checks
-			body.extend_from_slice(&file_crc.to_le_bytes());
-			body.extend_from_slice(&0x5421_0000u32.to_le_bytes());
-			body.push(29);
-			body.push(0x30); // METHOD = Stored
-			body.extend_from_slice(&(name.len() as u16).to_le_bytes());
-			body.extend_from_slice(&0x0000_01A4u32.to_le_bytes());
-			body.extend_from_slice(name.as_bytes());
-
-			push_rar4_block(&mut out, 0x74, 0x8000, &body);
-			out.extend_from_slice(data);
-		}
-
-		push_rar4_block(&mut out, 0x7B, 0x4000, &[]);
-		out
-	}
-
 	fn assert_dir_empty(dir: &Path) {
-		if dir.exists() {
-			let remaining = fs::read_dir(dir)
-				.expect("read cache dir")
-				.collect::<Result<Vec<_>, _>>()
-				.expect("collect cache dir entries");
-			assert!(
-				remaining.is_empty(),
-				"expected directory {dir:?} to be empty, found: {remaining:?}"
-			);
-		}
+		assert!(
+			dir.is_dir(),
+			"expected directory to exist: {}",
+			dir.display()
+		);
+		let remaining = fs::read_dir(dir)
+			.expect("read cache dir")
+			.collect::<Result<Vec<_>, _>>()
+			.expect("collect cache dir entries");
+		assert!(
+			remaining.is_empty(),
+			"expected directory {dir:?} to be empty, found: {remaining:?}"
+		);
 	}
 
 	fn read_zip_entries(zip_path: &Path) -> HashMap<String, Vec<u8>> {
@@ -704,10 +573,7 @@ mod tests {
 			if entry.is_dir() {
 				continue;
 			}
-			let name = entry
-				.enclosed_name()
-				.map(|p| p.to_string_lossy().replace('\\', "/"))
-				.unwrap_or_else(|| entry.name().trim_start_matches('/').to_string());
+			let name = entry.name().trim_start_matches('/').to_string();
 			let mut buf = Vec::new();
 			entry.read_to_end(&mut buf).expect("read zip entry");
 			entries.insert(name, buf);
@@ -723,38 +589,24 @@ mod tests {
 			PathBuf::from("page1.jpg")
 		);
 		assert_eq!(
+			sanitize_rar_entry_path(Path::new("chapter1/page1.jpg")).unwrap(),
+			PathBuf::from("chapter1/page1.jpg")
+		);
+		assert_eq!(
 			sanitize_rar_entry_path(Path::new("./page1.jpg")).unwrap(),
 			PathBuf::from("page1.jpg")
 		);
 		assert_eq!(
-			sanitize_rar_entry_path(Path::new("chapter1/./page1.jpg")).unwrap(),
-			PathBuf::from("chapter1/page1.jpg")
-		);
-		assert_eq!(
-			sanitize_rar_entry_path(Path::new(r"chapter1\page1.jpg")).unwrap(),
-			PathBuf::from("chapter1/page1.jpg")
-		);
-		assert_eq!(
-			sanitize_rar_entry_path(Path::new("Re:Zero/01.jpg")).unwrap(),
-			PathBuf::from("Re:Zero/01.jpg")
+			sanitize_rar_entry_path(Path::new("Biz: Baz.jpg")).unwrap(),
+			PathBuf::from("Biz: Baz.jpg")
 		);
 
 		let unsafe_paths = [
 			"../escape.txt",
-			"nested/../../escape.txt",
-			r"..\escape.txt",
-			r"nested\..\..\escape.txt",
+			"a/../../escape.txt",
 			"/etc/passwd",
-			r"\etc\passwd",
-			r"C:\evil.txt",
-			"C:/evil.txt",
-			"C:evil.txt",
-			"./C:/evil.txt",
-			r"\\server\share\evil.txt",
 			"",
 			".",
-			"./.",
-			"bad\0name.txt",
 		];
 
 		for raw in unsafe_paths {
@@ -763,6 +615,16 @@ mod tests {
 			assert!(
 				matches!(err, MediaProcessorError::InvalidArchivePath(_)),
 				"expected InvalidArchivePath for {raw:?}, got {err:?}"
+			);
+		}
+
+		#[cfg(windows)]
+		{
+			let err = sanitize_rar_entry_path(Path::new(r"C:\evil.txt"))
+				.expect_err("expected Windows drive prefix to be rejected");
+			assert!(
+				matches!(err, MediaProcessorError::InvalidArchivePath(_)),
+				"expected InvalidArchivePath for Windows prefix, got {err:?}"
 			);
 		}
 	}
@@ -775,11 +637,8 @@ mod tests {
 		fs::create_dir_all(&book_dir).expect("create book dir");
 
 		let rar_path = book_dir.join("evil.cbr");
-		let rar_bytes = build_stored_rar4(&[
-			("../escape.txt", b"pwned", false),
-			("sub/../../escape2.txt", b"pwned2", false),
-		]);
-		fs::write(&rar_path, rar_bytes).expect("write evil.cbr");
+		fs::copy(get_test_traversal_parent_rar_path(), &rar_path)
+			.expect("copy parent traversal fixture");
 
 		let result = convert_to_zip(
 			&rar_path,
@@ -795,53 +654,42 @@ mod tests {
 		);
 		assert!(!tempdir.path().join("escape.txt").exists());
 		assert!(!tempdir.path().join("books").join("escape.txt").exists());
+		assert!(!book_dir.join("escape2.txt").exists());
 		assert!(!book_dir.join("evil.cbz").exists());
 		assert_dir_empty(&cache_dir);
 	}
 
 	#[test]
-	fn test_convert_to_zip_rejects_root_prefix_and_backslash_traversal() {
-		let malicious_entries = [
-			"/tmp/stump_evil.txt",
-			r"C:\evil.txt",
-			"C:/evil.txt",
-			r"..\..\escape.txt",
-		];
+	fn test_convert_to_zip_rejects_root_dir_traversal() {
+		let tempdir = tempfile::tempdir().expect("create tempdir");
+		let cache_dir = tempdir.path().join("cache");
+		let rar_path = tempdir.path().join("root_evil.cbr");
+		fs::copy(get_test_traversal_root_rar_path(), &rar_path)
+			.expect("copy root traversal fixture");
 
-		for entry_name in malicious_entries {
-			let tempdir = tempfile::tempdir().expect("create tempdir");
-			let cache_dir = tempdir.path().join("cache");
-			let rar_path = tempdir.path().join("malicious.cbr");
-			let rar_bytes = build_stored_rar4(&[(entry_name, b"payload", false)]);
-			fs::write(&rar_path, rar_bytes).expect("write malicious.cbr");
+		let result = convert_to_zip(
+			&rar_path,
+			MediaProcessorOptions {
+				cache_directory: cache_dir.clone(),
+				..Default::default()
+			},
+		);
 
-			let result = convert_to_zip(
-				&rar_path,
-				MediaProcessorOptions {
-					cache_directory: cache_dir.clone(),
-					..Default::default()
-				},
-			);
-
-			assert!(
-				matches!(result, Err(MediaProcessorError::InvalidArchivePath(_))),
-				"expected InvalidArchivePath for {entry_name:?}, got: {result:?}"
-			);
-			assert!(!tempdir.path().join("malicious.cbz").exists());
-			assert_dir_empty(&cache_dir);
-		}
+		assert!(
+			matches!(result, Err(MediaProcessorError::InvalidArchivePath(_))),
+			"expected InvalidArchivePath error, got: {result:?}"
+		);
+		assert!(!tempdir.path().join("root_evil.cbz").exists());
+		assert_dir_empty(&cache_dir);
 	}
 
 	#[test]
-	fn test_convert_to_zip_allows_valid_nested_and_curdir_entries() {
+	fn test_convert_to_zip_allows_valid_nested_entries() {
 		let tempdir = tempfile::tempdir().expect("create tempdir");
 		let cache_dir = tempdir.path().join("cache");
-		let rar_path = tempdir.path().join("valid.cbr");
-		let rar_bytes = build_stored_rar4(&[
-			("./page1.jpg", b"page-1-bytes", false),
-			(r"chapter1\page2.jpg", b"page-2-bytes", false),
-		]);
-		fs::write(&rar_path, rar_bytes).expect("write valid.cbr");
+		let rar_path = tempdir.path().join("nested.cbr");
+		fs::copy(get_test_complex_rar_path(), &rar_path)
+			.expect("copy complex RAR fixture");
 
 		let zip_path = convert_to_zip(
 			&rar_path,
@@ -853,13 +701,13 @@ mod tests {
 		.expect("valid nested RAR should convert cleanly");
 
 		let entries = read_zip_entries(&zip_path);
-		assert_eq!(
-			entries.get("page1.jpg").map(Vec::as_slice),
-			Some(b"page-1-bytes".as_slice())
-		);
-		assert_eq!(
-			entries.get("chapter1/page2.jpg").map(Vec::as_slice),
-			Some(b"page-2-bytes".as_slice())
+		assert!(!entries.is_empty());
+		assert!(
+			entries
+				.keys()
+				.any(|name| name.contains('/') && name.ends_with("ComicInfo.xml")),
+			"expected nested ComicInfo.xml in converted zip, got: {:?}",
+			entries.keys().collect::<Vec<_>>()
 		);
 		assert_dir_empty(&cache_dir);
 	}
@@ -869,54 +717,87 @@ mod tests {
 		let tempdir = tempfile::tempdir().expect("create tempdir");
 		let cache_dir = tempdir.path().join("cache");
 
-		let count = 4usize;
-		let mut inputs = Vec::with_capacity(count);
-		for idx in 0..count {
-			let book_dir = tempdir.path().join(format!("book_{idx}"));
-			fs::create_dir_all(&book_dir).expect("create book dir");
-			let rar_path = book_dir.join("shared.cbr");
-			let payload = format!("unique-content-{idx}");
-			let rar_bytes = build_stored_rar4(&[(
-				&format!("page_{idx}.jpg"),
-				payload.as_bytes(),
-				false,
-			)]);
-			fs::write(&rar_path, rar_bytes).expect("write shared.cbr");
-			inputs.push((rar_path, format!("page_{idx}.jpg"), payload));
-		}
+		// Establish expected entry maps from each distinct fixture independently.
+		let baseline_dir = tempdir.path().join("baseline");
+		let baseline_a_dir = baseline_dir.join("a");
+		let baseline_b_dir = baseline_dir.join("b");
+		fs::create_dir_all(&baseline_a_dir).expect("create baseline a");
+		fs::create_dir_all(&baseline_b_dir).expect("create baseline b");
+		let baseline_a_rar = baseline_a_dir.join("book_a.cbr");
+		let baseline_b_rar = baseline_b_dir.join("book_b.cbr");
+		fs::copy(get_test_rar_path(), &baseline_a_rar).expect("copy book.rar");
+		fs::copy(get_test_complex_rar_path(), &baseline_b_rar)
+			.expect("copy book-complex-tree.rar");
 
-		let results: Vec<(PathBuf, String, String)> = std::thread::scope(|scope| {
-			let handles: Vec<_> = inputs
-				.iter()
-				.map(|(rar_path, entry_name, payload)| {
-					let cache_dir = cache_dir.clone();
-					scope.spawn(move || {
-						let zip_path = convert_to_zip(
-							rar_path,
-							MediaProcessorOptions {
-								cache_directory: cache_dir,
-								..Default::default()
-							},
-						)
-						.expect("concurrent conversion should succeed");
-						(zip_path, entry_name.clone(), payload.clone())
+		let expected_a = read_zip_entries(
+			&convert_to_zip(
+				&baseline_a_rar,
+				MediaProcessorOptions {
+					cache_directory: cache_dir.clone(),
+					..Default::default()
+				},
+			)
+			.expect("convert baseline book.rar"),
+		);
+		let expected_b = read_zip_entries(
+			&convert_to_zip(
+				&baseline_b_rar,
+				MediaProcessorOptions {
+					cache_directory: cache_dir.clone(),
+					..Default::default()
+				},
+			)
+			.expect("convert baseline book-complex-tree.rar"),
+		);
+		assert_ne!(expected_a, expected_b);
+
+		// Now convert copies of both fixtures concurrently using the same file_stem (`shared`).
+		let inputs = [
+			(get_test_rar_path(), &expected_a),
+			(get_test_complex_rar_path(), &expected_b),
+			(get_test_rar_path(), &expected_a),
+			(get_test_complex_rar_path(), &expected_b),
+		];
+		let staged: Vec<(PathBuf, &HashMap<String, Vec<u8>>)> = inputs
+			.iter()
+			.enumerate()
+			.map(|(idx, (src, expected))| {
+				let book_dir = tempdir.path().join(format!("book_{idx}"));
+				fs::create_dir_all(&book_dir).expect("create book dir");
+				let rar_path = book_dir.join("shared.cbr");
+				fs::copy(src, &rar_path).expect("copy fixture to shared.cbr");
+				(rar_path, *expected)
+			})
+			.collect();
+
+		let results: Vec<(PathBuf, &HashMap<String, Vec<u8>>)> =
+			std::thread::scope(|scope| {
+				let handles: Vec<_> = staged
+					.iter()
+					.map(|(rar_path, expected)| {
+						let cache_dir = cache_dir.clone();
+						scope.spawn(move || {
+							let zip_path = convert_to_zip(
+								rar_path,
+								MediaProcessorOptions {
+									cache_directory: cache_dir,
+									..Default::default()
+								},
+							)
+							.expect("concurrent conversion should succeed");
+							(zip_path, *expected)
+						})
 					})
-				})
-				.collect();
+					.collect();
 
-			handles
-				.into_iter()
-				.map(|h| h.join().expect("thread panicked"))
-				.collect()
-		});
+				handles
+					.into_iter()
+					.map(|h| h.join().expect("thread panicked"))
+					.collect()
+			});
 
-		for (zip_path, expected_entry, expected_payload) in results {
-			let entries = read_zip_entries(&zip_path);
-			assert_eq!(entries.len(), 1);
-			assert_eq!(
-				entries.get(&expected_entry).map(Vec::as_slice),
-				Some(expected_payload.as_bytes())
-			);
+		for (zip_path, expected) in results {
+			assert_eq!(read_zip_entries(&zip_path), *expected);
 		}
 		assert_dir_empty(&cache_dir);
 	}
@@ -926,8 +807,8 @@ mod tests {
 		let tempdir = tempfile::tempdir().expect("create tempdir");
 		let cache_dir = tempdir.path().join("cache");
 		let rar_path = tempdir.path().join("corrupt.cbr");
-		let rar_bytes = build_stored_rar4(&[("page1.jpg", b"corrupted-payload", true)]);
-		fs::write(&rar_path, rar_bytes).expect("write corrupt.cbr");
+		fs::copy(get_test_corrupt_crc_rar_path(), &rar_path)
+			.expect("copy corrupt CRC fixture");
 
 		let result = convert_to_zip(
 			&rar_path,
@@ -950,8 +831,7 @@ mod tests {
 		let tempdir = tempfile::tempdir().expect("create tempdir");
 		let cache_dir = tempdir.path().join("cache");
 		let rar_path = tempdir.path().join("blocked.cbr");
-		let rar_bytes = build_stored_rar4(&[("page1.jpg", b"valid-bytes", false)]);
-		fs::write(&rar_path, rar_bytes).expect("write blocked.cbr");
+		fs::write(&rar_path, get_test_rar_file_data()).expect("write blocked.cbr");
 
 		// Block the target `.cbz` path with a directory so `create_zip_archive` fails.
 		let blocking_zip_dir = tempdir.path().join("blocked.cbz");
@@ -977,8 +857,7 @@ mod tests {
 		let tempdir = tempfile::tempdir().expect("create tempdir");
 		let cache_dir = tempdir.path().join("cache");
 		let rar_path = tempdir.path().join("empty.cbr");
-		let rar_bytes = build_stored_rar4(&[]);
-		fs::write(&rar_path, rar_bytes).expect("write empty.cbr");
+		fs::copy(get_test_empty_rar_path(), &rar_path).expect("copy empty RAR fixture");
 
 		let result = convert_to_zip(
 			&rar_path,

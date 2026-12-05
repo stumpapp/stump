@@ -144,6 +144,7 @@ pub struct OpdsStreamLink {
 	pub last_read: Option<String>,
 	pub last_read_date: Option<String>,
 	pub api_key: Option<String>,
+	pub base_path: String,
 }
 
 impl OpdsStreamLink {
@@ -162,13 +163,19 @@ impl OpdsStreamLink {
 			last_read,
 			last_read_date,
 			api_key,
+			base_path: String::new(),
 		}
+	}
+
+	pub fn with_base_path(mut self, base_path: &str) -> Self {
+		self.base_path = base_path.to_string();
+		self
 	}
 
 	pub fn write(&self, writer: &mut EventWriter<Vec<u8>>) -> CoreResult<()> {
 		let route = match &self.api_key {
-			Some(api_key) => format!("/opds/{api_key}/v1.2"),
-			None => "/opds/v1.2".to_string(),
+			Some(api_key) => format!("{}/opds/{api_key}/v1.2", self.base_path),
+			None => format!("{}/opds/v1.2", self.base_path),
 		};
 		let href = format!(
 			"{route}/books/{}/pages/{{pageNumber}}?zero_based=true",
@@ -274,6 +281,27 @@ mod tests {
 		let result = String::from_utf8(writer.into_inner()).unwrap();
 		assert!(result.contains(
 			"href=\"/opds/test-key/v1.2/books/123/pages/{pageNumber}?zero_based=true\""
+		));
+	}
+
+	#[test]
+	fn test_opds_stream_link_with_base_path() {
+		let link = OpdsStreamLink::new(
+			"123".to_string(),
+			"35".to_string(),
+			"image/jpeg".to_string(),
+			None,
+			None,
+			Some("test-key".to_string()),
+		)
+		.with_base_path("/mysubpath/mysvc");
+
+		let mut writer = EventWriter::new(Vec::new());
+		link.write(&mut writer).unwrap();
+
+		let result = String::from_utf8(writer.into_inner()).unwrap();
+		assert!(result.contains(
+			"href=\"/mysubpath/mysvc/opds/test-key/v1.2/books/123/pages/{pageNumber}?zero_based=true\""
 		));
 	}
 }

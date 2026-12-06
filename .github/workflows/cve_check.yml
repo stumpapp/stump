@@ -21,8 +21,11 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Enable corepack
+        run: corepack enable
+
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: yarn install --immutable
 
       - name: Run yarn audit
         # 1243066 -> zod: used by @expo/cli so not fixable until the expo SDK bumps but also just

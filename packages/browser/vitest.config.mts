@@ -1,5 +1,6 @@
-import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
+
+import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 // TODO: lots of warnings running vitetest, i just need to upgrade vite but

@@ -1,12 +1,22 @@
-import axios, { AxiosRequestHeaders, InternalAxiosRequestConfig } from 'axios'
+import axios, {
+	AxiosHeaders,
+	AxiosRequestConfig,
+	AxiosRequestHeaders,
+	InternalAxiosRequestConfig,
+} from 'axios'
 
 import { Api } from '../api'
 
-vi.mock('axios', () => ({
-	default: {
-		create: vi.fn(),
-	},
-}))
+vi.mock('axios', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('axios')>()
+	return {
+		...actual,
+		default: {
+			create: vi.fn(),
+			isAxiosError: actual.default.isAxiosError,
+		},
+	}
+})
 
 const use = vi.fn()
 const axiosInstance = {
@@ -23,11 +33,47 @@ const getJwtPair = (fakeToken: string) => ({
 	expiresAt: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
 })
 
+const setupExpiredTokenRefresh = (
+	customHeaders: Record<string, string> = {},
+	switchUrl = false,
+) => {
+	const api = new Api({ baseURL: 'http://localhost:10801', authMethod: 'token', customHeaders })
+	if (switchUrl) api.switchUrl('http://localhost:10802')
+	const refreshedTokens = getJwtPair('refreshed-access')
+	api.tokens = {
+		...getJwtPair('expired-access'),
+		expiresAt: new Date(Date.now() - 1000).toISOString(),
+	}
+
+	let interceptedConfig: InternalAxiosRequestConfig | undefined
+	const post = vi.fn(async (_url: string, _data: unknown, config: AxiosRequestConfig) => {
+		if (post.mock.calls.length === 1) {
+			const requestConfig = {
+				...config,
+				headers: AxiosHeaders.from(config.headers as AxiosHeaders | undefined),
+			} as InternalAxiosRequestConfig
+			interceptedConfig = await use.mock.calls[use.mock.calls.length - 1]?.[0]?.(requestConfig)
+		}
+		return { data: refreshedTokens }
+	})
+	axiosInstance.post = post
+
+	return { api, post, refreshedTokens, getInterceptedConfig: () => interceptedConfig }
+}
+
 describe('Api', () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 
 		vi.mocked(axios.create).mockReturnValue(axiosInstance)
+	})
+
+	const originalError = console.error
+	beforeAll(() => {
+		console.error = vi.fn()
+	})
+	afterAll(() => {
+		console.error = originalError
 	})
 
 	describe('getters and setters', () => {
@@ -106,6 +152,77 @@ describe('Api', () => {
 			expect(api.axios).toBe(axiosInstance)
 		})
 
+		it('refreshes an expired token without recursively invoking the auth interceptor', async () => {
+			const { api, post, refreshedTokens } = setupExpiredTokenRefresh()
+
+			const tokens = await api.getOrRefreshTokens()
+
+			expect(post).toHaveBeenCalledTimes(1)
+			expect(post).toHaveBeenCalledWith(
+				'/auth/refresh-token',
+				undefined,
+				expect.objectContaining({ skipAuthRefresh: true }),
+			)
+			expect(tokens).toEqual(refreshedTokens)
+		})
+
+		it('deduplicates concurrent token refreshes', async () => {
+			const { api, post, refreshedTokens } = setupExpiredTokenRefresh()
+
+			const tokens = await Promise.all([
+				api.getOrRefreshTokens(),
+				api.getOrRefreshTokens(),
+				api.getOrRefreshTokens(),
+			])
+
+			expect(post).toHaveBeenCalledTimes(1)
+			expect(tokens).toEqual([refreshedTokens, refreshedTokens, refreshedTokens])
+		})
+
+		it('keeps custom headers on the refresh request', async () => {
+			const { api, post, getInterceptedConfig } = setupExpiredTokenRefresh({
+				'X-Custom-Header': 'custom-value',
+			})
+
+			await api.getOrRefreshTokens()
+
+			expect(post).toHaveBeenCalledTimes(1)
+			expect(getInterceptedConfig()?.headers.get('X-Custom-Header')).toBe('custom-value')
+			expect(getInterceptedConfig()?.headers.get('Authorization')).toBe('Bearer refresh-me')
+		})
+
+		it('skips auth refresh in the switchUrl interceptor', async () => {
+			const { api, post } = setupExpiredTokenRefresh({}, true)
+
+			await api.getOrRefreshTokens()
+
+			expect(post).toHaveBeenCalledTimes(1)
+		})
+
+		it('keeps tokens after a network failure and retries on the next request', async () => {
+			const { api, post, refreshedTokens } = setupExpiredTokenRefresh()
+			const expiredTokens = api.tokens
+			const error = Object.assign(new Error('network failure'), { isAxiosError: true })
+			post.mockRejectedValueOnce(error)
+
+			await expect(api.getOrRefreshTokens()).resolves.toEqual(expiredTokens)
+			expect(api.tokens).toEqual(expiredTokens)
+			await expect(api.getOrRefreshTokens()).resolves.toEqual(refreshedTokens)
+			expect(post).toHaveBeenCalledTimes(2)
+		})
+
+		it.each([401, 403])('clears tokens after refresh is rejected with %i', async (status) => {
+			const { api, post } = setupExpiredTokenRefresh()
+			const error = Object.assign(new Error('refresh rejected'), {
+				isAxiosError: true,
+				response: { status },
+			})
+			post.mockRejectedValueOnce(error)
+
+			await expect(api.getOrRefreshTokens()).resolves.toBeUndefined()
+			expect(api.tokens).toBeUndefined()
+		})
+
 		it('should set the auth header each request when token is set', () => {
 			const api = new Api({ baseURL: 'http://localhost:10801', authMethod: 'token' })
 			expect(axios.create).toHaveBeenCalledWith({
@@ -113,7 +230,6 @@ describe('Api', () => {
 				withCredentials: false,
 			})
 
-			// Set the token
 			api.tokens = getJwtPair('give-me-access')
 			const config = {
 				headers: {

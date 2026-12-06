@@ -105,7 +105,6 @@ export const ThumbnailImage = ({
 					<TImage
 						source={source}
 						cachePolicy="dataCache"
-						// @ts-expect-error: bug in library ImageStyle should be ViewStyle
 						style={[innerSize, isFitMode && { borderRadius: innerBorderRadius }, style]}
 						resize={size.width * 1.5}
 						fadeDuration={800}

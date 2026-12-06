@@ -84,6 +84,10 @@ export class AuthAPI extends APIBase {
 			headers: {
 				Authorization: `Bearer ${this.api.tokens?.refreshToken}`,
 			},
+			skipAuthRefresh: true,
+			// ^ this request is not "authed" (the token could be expired) which would trigger auto-refresh
+			// when the axios interceptor injects the headers, so we want to prevent that to avoid
+			// an infinite recursion
 		})
 
 		if ('accessToken' in response.data) {

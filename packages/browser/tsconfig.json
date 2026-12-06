@@ -1,7 +1,7 @@
 {
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
-		"types": ["vite/client", "node", "vitest/globals", "@testing-library/jest-dom"],
+		"types": ["vite/client", "node", "vitest/globals", "@testing-library/jest-dom/vitest"],
 		"plugins": [
 			{
 				"name": "@0no-co/graphqlsp",

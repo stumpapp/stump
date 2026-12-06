@@ -16,8 +16,10 @@ use crate::{
 };
 
 use super::{
-	library, library_exclusion, media, metadata_fetch_record, series_metadata,
-	series_tag, user::AuthUser,
+	library,
+	library_config::{self, CuratableSelect},
+	library_exclusion, media, metadata_fetch_record, series_metadata, series_tag,
+	user::AuthUser,
 };
 
 // TODO: Properly support soft deletion
@@ -241,6 +243,14 @@ impl Linked for Entity {
 
 	fn link(&self) -> Vec<RelationDef> {
 		vec![Relation::Media.def().rev(), Relation::Library.def()]
+	}
+}
+
+impl CuratableSelect for Select<Entity> {
+	fn curatable_content_only(self) -> Self {
+		self.filter(Column::LibraryId.not_in_subquery(
+			library_config::Entity::curation_excluded_library_ids_query(),
+		))
 	}
 }
 

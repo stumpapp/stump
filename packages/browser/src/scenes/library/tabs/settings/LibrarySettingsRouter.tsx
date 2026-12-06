@@ -43,6 +43,7 @@ export const LibrarySettingsConfig = graphql(`
 			defaultLibraryViewMode
 			hideSeriesView
 			skipBookOverview
+			excludeFromCuration
 			generateFileHashes
 			generateKoreaderHashes
 			processMetadata

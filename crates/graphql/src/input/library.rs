@@ -70,6 +70,7 @@ pub struct LibraryConfigInput {
 	pub default_library_view_mode: LibraryViewMode,
 	pub hide_series_view: bool,
 	pub skip_book_overview: bool,
+	pub exclude_from_curation: bool,
 	pub thumbnail_config: Option<ImageProcessorOptions>,
 	pub process_thumbnail_colors_even_without_config: bool,
 	pub default_reading_dir: ReadingDirection,
@@ -111,6 +112,7 @@ impl LibraryConfigInput {
 			default_library_view_mode,
 			hide_series_view,
 			skip_book_overview,
+			exclude_from_curation,
 			thumbnail_config,
 			process_thumbnail_colors_even_without_config,
 			default_reading_dir,
@@ -138,6 +140,7 @@ impl LibraryConfigInput {
 			default_library_view_mode: Set(default_library_view_mode),
 			hide_series_view: Set(hide_series_view),
 			skip_book_overview: Set(skip_book_overview),
+			exclude_from_curation: Set(exclude_from_curation),
 			thumbnail_config: Set(thumbnail_config),
 			process_thumbnail_colors_even_without_config: Set(
 				process_thumbnail_colors_even_without_config,
@@ -240,6 +243,7 @@ pub struct PatchLibraryConfigInput {
 	pub default_library_view_mode: Option<LibraryViewMode>,
 	pub hide_series_view: Option<bool>,
 	pub skip_book_overview: Option<bool>,
+	pub exclude_from_curation: Option<bool>,
 	pub thumbnail_config: MaybeUndefined<ImageProcessorOptions>,
 	pub process_thumbnail_colors_even_without_config: Option<bool>,
 	pub default_reading_dir: Option<ReadingDirection>,
@@ -277,6 +281,7 @@ impl PatchLibraryConfigInput {
 			default_library_view_mode,
 			hide_series_view,
 			skip_book_overview,
+			exclude_from_curation,
 			thumbnail_config,
 			process_thumbnail_colors_even_without_config,
 			default_reading_dir,
@@ -330,6 +335,9 @@ impl PatchLibraryConfigInput {
 			skip_book_overview: skip_book_overview
 				.map(Set)
 				.unwrap_or(Unchanged(model.skip_book_overview)),
+			exclude_from_curation: exclude_from_curation
+				.map(Set)
+				.unwrap_or(Unchanged(model.exclude_from_curation)),
 			thumbnail_config: match thumbnail_config {
 				MaybeUndefined::Undefined => Unchanged(model.thumbnail_config),
 				MaybeUndefined::Null => Set(None),
@@ -407,6 +415,7 @@ mod tests {
 			hide_series_view: false,
 			library_type: LibraryType::default(),
 			skip_book_overview: false,
+			exclude_from_curation: false,
 			thumbnail_config: None,
 			process_thumbnail_colors_even_without_config: false,
 			ignore_rules: None,

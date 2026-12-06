@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use async_graphql::{Context, ID, Object, Result};
 use models::{
-	entity::{media, media_metadata, reading_session, user::AuthUser},
+	entity::{
+		library_config::CuratableSelect, media, media_metadata, reading_session,
+		user::AuthUser,
+	},
 	shared::{
 		alphabet::{AvailableAlphabet, EntityLetter},
 		enums::{ReadingStatus, UserPermission},
@@ -320,27 +323,35 @@ impl MediaQuery {
 			(reading_session::Column::Id, Order::Desc),
 		];
 
-		let query = spec.apply(
-			media::Entity::apply_for_user(user, media::Entity::find())
-				.filter(media::Column::DeletedAt.is_null())
-				.join_rev(
-					JoinType::InnerJoin,
-					reading_session::Entity::belongs_to(media::Entity)
-						.from(reading_session::Column::MediaId)
-						.to(media::Column::Id)
-						.on_condition(move |_left, _right| {
-							Condition::all()
-								.add(reading_session::Column::UserId.eq(user_id.clone()))
-								.add(
-									reading_session::Column::Status
-										.eq(ReadingStatus::Reading),
-								)
-								// for each session row, ensure there does not exist a newer session for the same user+media
-								.add(Expr::expr(Expr::exists(newer_exists.clone())).not())
-						})
-						.into(),
-				),
-		);
+		let query = spec
+			.apply(
+				media::Entity::apply_for_user(user, media::Entity::find())
+					.filter(media::Column::DeletedAt.is_null())
+					.join_rev(
+						JoinType::InnerJoin,
+						reading_session::Entity::belongs_to(media::Entity)
+							.from(reading_session::Column::MediaId)
+							.to(media::Column::Id)
+							.on_condition(move |_left, _right| {
+								Condition::all()
+									.add(
+										reading_session::Column::UserId
+											.eq(user_id.clone()),
+									)
+									.add(
+										reading_session::Column::Status
+											.eq(ReadingStatus::Reading),
+									)
+									// for each session row, ensure there does not exist a newer session for the same user+media
+									.add(
+										Expr::expr(Expr::exists(newer_exists.clone()))
+											.not(),
+									)
+							})
+							.into(),
+					),
+			)
+			.curatable_content_only();
 
 		match pagination.resolve() {
 			Pagination::Cursor(info) => {
@@ -538,6 +549,11 @@ impl MediaQuery {
 						-- Exclude media that user has read or is currently reading
 						AND m.id NOT IN (SELECT media_id FROM user_read_media)
 						AND m.deleted_at IS NULL
+						-- Exclude media whose library does not want its content to show up in these kinds of queries
+						AND m.library_id NOT IN (
+							SELECT library_id FROM library_configs
+							WHERE exclude_from_curation AND library_id IS NOT NULL
+						)
 				)
 
 				-- Get only the first book for each series
@@ -687,6 +703,7 @@ impl MediaQuery {
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
 		let query = media::ModelWithMetadata::find_for_user(user)
+			.curatable_content_only()
 			.filter(media::Column::DeletedAt.is_null());
 
 		match pagination.resolve() {
@@ -694,6 +711,7 @@ impl MediaQuery {
 				let mut cursor = query.cursor_by(media::Column::CreatedAt);
 				if let Some(ref id) = info.after {
 					let media = media::Entity::find_for_user(user)
+						.curatable_content_only()
 						.select_only()
 						.column(media::Column::CreatedAt)
 						.filter(

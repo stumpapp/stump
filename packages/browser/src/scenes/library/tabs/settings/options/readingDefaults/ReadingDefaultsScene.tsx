@@ -23,6 +23,7 @@ type PatchParams = Partial<
 		| 'defaultLibraryViewMode'
 		| 'hideSeriesView'
 		| 'skipBookOverview'
+		| 'excludeFromCuration'
 	>
 >
 
@@ -58,18 +59,21 @@ export default function ReadingDefaultsScene() {
 			'defaultLibraryViewMode',
 			'hideSeriesView',
 			'skipBookOverview',
+			'excludeFromCuration',
 		],
 	})
 	const didChange = useMemo(() => {
 		const config = library.config
-		const [dir, scale, mode, viewMode, hideSeriesView, skipBookOverview] = formValues
+		const [dir, scale, mode, viewMode, hideSeriesView, skipBookOverview, excludeFromCuration] =
+			formValues
 		return (
 			config.defaultReadingDir !== dir ||
 			config.defaultReadingImageScaleFit !== scale ||
 			config.defaultReadingMode !== mode ||
 			config.defaultLibraryViewMode !== viewMode ||
 			config.hideSeriesView !== hideSeriesView ||
-			config.skipBookOverview !== skipBookOverview
+			config.skipBookOverview !== skipBookOverview ||
+			config.excludeFromCuration !== excludeFromCuration
 		)
 	}, [formValues, library])
 	const [debouncedDidChange] = useDebouncedValue(didChange, 500)

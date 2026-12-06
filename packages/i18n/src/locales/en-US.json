@@ -809,6 +809,10 @@
           "skipBookOverview": {
             "label": "Skip Book Overview",
             "description": "Open the reader directly when selecting books in this library"
+          },
+          "excludeFromCuration": {
+            "label": "Hide from Curated Feeds",
+            "description": "Exclude this library's content from curated views"
           }
         }
       },
@@ -855,6 +859,7 @@
           "labels": {
             "generateThumbnails": "Generate Thumbnails",
             "processThumbnailColors": "Process Thumbnail Colors",
+            "excludeFromCuration": "Hide from Curated Feeds",
             "mode": "Mode",
             "format": "Format",
             "quality": "Quality",

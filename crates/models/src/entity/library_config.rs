@@ -3,6 +3,7 @@ use sea_orm::{
 	ActiveValue::Set,
 	FromQueryResult,
 	entity::prelude::{async_trait::async_trait, *},
+	sea_query::{Query, SelectStatement},
 };
 
 use crate::shared::{
@@ -60,6 +61,9 @@ pub struct Model {
 	pub ignore_rules: Option<IgnoreRules>,
 	#[sea_orm(column_type = "Text", nullable)]
 	pub library_id: Option<String>,
+	/// if true, will not have its content present in certain curated views (e.g., continue reading,
+	/// recently added, etc)
+	pub exclude_from_curation: bool,
 	/// the **relative path** to the directory where oneshots are stored,
 	/// relative to the library path. this is **not** a fully qualified path
 	#[sea_orm(column_type = "Text", nullable)]
@@ -79,9 +83,26 @@ impl Model {
 	}
 }
 
+impl Entity {
+	pub fn curation_excluded_library_ids_query() -> SelectStatement {
+		Query::select()
+			.column(Column::LibraryId)
+			.from(Entity)
+			.and_where(Column::ExcludeFromCuration.eq(true))
+			.and_where(Column::LibraryId.is_not_null())
+			.to_owned()
+	}
+}
+
 #[derive(Clone, Debug, FromQueryResult)]
 pub struct LibraryConfigThumbnailConfig {
 	pub thumbnail_config: Option<ImageProcessorOptions>,
+}
+
+pub trait CuratableSelect: Sized {
+	/// returns a subquery statement to filter out content in libraries
+	/// which have `exclude_from_curation` set to true
+	fn curatable_content_only(self) -> Self;
 }
 
 #[async_trait]
@@ -158,6 +179,10 @@ impl ActiveModelBehavior for ActiveModel {
 			.is_not_set()
 		{
 			self.process_thumbnail_colors_even_without_config = Set(false);
+		}
+
+		if self.exclude_from_curation.is_not_set() {
+			self.exclude_from_curation = Set(false);
 		}
 
 		Ok(self)

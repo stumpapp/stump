@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { useMediaMatch } from 'rooks'
 
+import { silenceConsoleError } from '@/__mocks__/console'
 import { usePaths } from '@/paths'
 import { useBookPreferences } from '@/scenes/book/reader/useBookPreferences'
 
@@ -65,14 +66,7 @@ const createReaderContext = (): IImageBaseReaderContext => ({
 })
 
 describe('NextInSeries', () => {
-	const originalConsoleError = console.error
-	beforeAll(() => {
-		console.error = vi.fn()
-	})
-
-	afterAll(() => {
-		console.error = originalConsoleError
-	})
+	silenceConsoleError()
 
 	beforeEach(() => {
 		vi.mocked(useMediaMatch).mockReturnValue(true)

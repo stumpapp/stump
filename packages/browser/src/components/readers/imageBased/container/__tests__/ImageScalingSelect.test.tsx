@@ -1,6 +1,8 @@
 import { ReadingImageScaleFit } from '@stump/graphql'
 import { fireEvent, render, screen } from '@testing-library/react'
 
+import { silenceConsoleWarn } from '@/__mocks__/console'
+
 import ImageScalingSelect from '../ImageScalingSelect'
 
 vi.mock('@/hooks/useTranslate', () => ({
@@ -12,15 +14,7 @@ vi.mock('@/scenes/book/reader/useBookPreferences', () => ({
 }))
 
 describe('ImageScalingSelect', () => {
-	const originalWarn = console.warn
-
-	beforeAll(() => {
-		console.warn = vi.fn()
-	})
-
-	afterAll(() => {
-		console.warn = originalWarn
-	})
+	silenceConsoleWarn()
 
 	const renderSubject = (onChange = vi.fn()) =>
 		render(<ImageScalingSelect value={ReadingImageScaleFit.Height} onChange={onChange} />)

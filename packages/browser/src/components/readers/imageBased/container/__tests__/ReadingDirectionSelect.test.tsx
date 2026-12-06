@@ -2,6 +2,8 @@ import { ReadingDirection } from '@stump/graphql'
 import { LocaleProvider } from '@stump/i18n'
 import { fireEvent, render, screen } from '@testing-library/react'
 
+import { silenceConsoleWarn } from '@/__mocks__/console'
+
 import ReadingDirectionSelect from '../ReadingDirectionSelect'
 
 describe('ReadingDirectionSelect', () => {
@@ -12,13 +14,7 @@ describe('ReadingDirectionSelect', () => {
 			</LocaleProvider>,
 		)
 
-	const originalWarn = console.warn
-	beforeAll(() => {
-		console.warn = vi.fn()
-	})
-	afterAll(() => {
-		console.warn = originalWarn
-	})
+	silenceConsoleWarn()
 
 	it('should render', async () => {
 		const { container } = renderSubject()

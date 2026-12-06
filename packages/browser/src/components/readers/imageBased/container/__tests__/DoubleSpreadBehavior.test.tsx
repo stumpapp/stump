@@ -1,6 +1,8 @@
 import { LocaleProvider } from '@stump/i18n'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
+import { silenceConsoleWarn } from '@/__mocks__/console'
+
 import DoubleSpreadBehavior from '../DoubleSpreadBehavior'
 
 describe('DoubleSpreadBehavior', () => {
@@ -11,13 +13,7 @@ describe('DoubleSpreadBehavior', () => {
 			</LocaleProvider>,
 		)
 
-	const originalWarn = console.warn
-	beforeAll(() => {
-		console.warn = vi.fn()
-	})
-	afterAll(() => {
-		console.warn = originalWarn
-	})
+	silenceConsoleWarn()
 
 	it('renders the localized label and options', () => {
 		renderSubject()

@@ -6,6 +6,8 @@ import { createElement, type PropsWithChildren, useState } from 'react'
 import { toast } from 'sonner'
 import { Mock } from 'vitest'
 
+import { silenceConsoleError } from '@/__mocks__/console'
+
 import type { ReaderLocator } from '../../context'
 import type { EpubAnnotation } from '../types'
 import { useEpubAnnotations } from '../useEpubAnnotations'
@@ -71,14 +73,7 @@ describe('useEpubAnnotations', () => {
 	let updateAsync: Mock<Procedure>
 	let deleteAsync: Mock<Procedure>
 
-	const originalConsoleError = console.error
-	beforeAll(() => {
-		console.error = vi.fn()
-	})
-
-	afterAll(() => {
-		console.error = originalConsoleError
-	})
+	silenceConsoleError()
 
 	beforeEach(() => {
 		vi.clearAllMocks()

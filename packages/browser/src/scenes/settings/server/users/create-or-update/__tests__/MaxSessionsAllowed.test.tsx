@@ -4,6 +4,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useForm } from 'react-hook-form'
 
+import { silenceConsoleError } from '@/__mocks__/console'
+
 import MaxSessionsAllowed from '../MaxSessionsAllowed'
 import { buildSchema, CreateOrUpdateUserSchema, formDefaults } from '../schema'
 
@@ -28,14 +30,7 @@ const Subject = ({ formState }: SubjectProps) => {
 }
 
 describe('MaxSessionsAllowed', () => {
-	// TODO: fix the warning about uncontrolled input
-	const originalError = console.error
-	beforeAll(() => {
-		console.error = vi.fn()
-	})
-	afterAll(() => {
-		console.error = originalError
-	})
+	silenceConsoleError()
 
 	beforeEach(() => {
 		vi.clearAllMocks()

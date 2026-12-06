@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { PropsWithChildren, Suspense } from 'react'
 import { MemoryRouter } from 'react-router'
 
+import { silenceConsoleError } from '@/__mocks__/console'
 import HomeArrangementPreference from '@/scenes/settings/app/preferences/HomeArrangementPreference'
 
 import { HomeSection, toHomeSectionInput, useUpdateHomeArrangement } from '../arrangement'
@@ -100,14 +101,7 @@ function setup(initial = original, libraries = 1) {
 beforeEach(() => vi.clearAllMocks())
 
 describe('HomeScene arrangement', () => {
-	const originalConsoleError = console.error
-	beforeAll(() => {
-		console.error = vi.fn()
-	})
-
-	afterAll(() => {
-		console.error = originalConsoleError
-	})
+	silenceConsoleError()
 
 	it('renders saved order and never mounts hidden sections', async () => {
 		const { Wrapper } = setup([

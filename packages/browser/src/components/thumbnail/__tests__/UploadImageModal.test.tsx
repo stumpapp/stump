@@ -4,6 +4,8 @@ import { LocaleProvider } from '@stump/i18n'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 
+import { silenceConsoleError } from '@/__mocks__/console'
+
 import UploadImageModal from '../UploadImageModal'
 
 vi.mock('sonner', () => ({
@@ -11,14 +13,7 @@ vi.mock('sonner', () => ({
 }))
 
 describe('UploadImageModal', () => {
-	const originalConsoleError = console.error
-	beforeAll(() => {
-		console.error = vi.fn()
-	})
-
-	afterAll(() => {
-		console.error = originalConsoleError
-	})
+	silenceConsoleError()
 
 	beforeEach(() => {
 		vi.clearAllMocks()

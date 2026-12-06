@@ -129,8 +129,11 @@ pub(crate) async fn update_media(
 	let updated_media = media.update(txn).await?;
 
 	if let Some(meta) = metadata {
-		let on_conflict = OnConflict::new()
-			.update_columns(media_metadata::Column::iter())
+		let on_conflict = OnConflict::column(media_metadata::Column::MediaId)
+			.update_columns(
+				media_metadata::Column::iter()
+					.filter(|column| !matches!(column, media_metadata::Column::Id)),
+			)
 			.to_owned();
 		media_metadata::Entity::insert(meta.into_active_model())
 			.on_conflict(on_conflict)
@@ -500,8 +503,10 @@ pub(crate) async fn handle_book_visit_operation(
 				};
 				let upserted_meta = media_metadata::Entity::insert(active_model)
 					.on_conflict(
-						OnConflict::new()
-							.update_columns(media_metadata::Column::iter())
+						OnConflict::column(media_metadata::Column::MediaId)
+							.update_columns(media_metadata::Column::iter().filter(
+								|column| !matches!(column, media_metadata::Column::Id),
+							))
 							.to_owned(),
 					)
 					.exec_with_returning(txn)

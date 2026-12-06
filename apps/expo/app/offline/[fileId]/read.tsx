@@ -92,6 +92,7 @@ export default function Screen() {
 
 	return (
 		<Reader
+			key={record.downloaded_files.id}
 			record={record}
 			bookmarks={bookmarkRecords || []}
 			annotations={annotationRecords || []}
@@ -124,6 +125,11 @@ function Reader({ record, bookmarks, annotations, incognito }: ReaderProps) {
 		() => buildBook(downloadedFile, unsyncedProgress, bookmarks, annotations),
 		[downloadedFile, unsyncedProgress, bookmarks, annotations],
 	)
+
+	const [initialReadiumLocator] = useState(() => {
+		const locator = book.readProgress?.locator
+		return incognito || !locator ? undefined : intoReadiumLocator(locator)
+	})
 
 	const [isStreamerInitialized, setIsStreamerInitialized] = useState(false)
 	const [isStreamerReady, setIsStreamerReady] = useState(false)
@@ -369,13 +375,11 @@ function Reader({ record, bookmarks, annotations, incognito }: ReaderProps) {
 	)
 
 	if (extension?.match(EBOOK_EXTENSION)) {
-		const initialLocator = incognito ? undefined : book.readProgress?.locator || undefined
-
 		return (
 			<ReadiumReader
 				book={book}
 				timer={timer}
-				initialLocator={initialLocator ? intoReadiumLocator(initialLocator) : undefined}
+				initialLocator={initialReadiumLocator}
 				incognito={incognito}
 				onLocationChanged={onLocationChanged}
 				onReachedEnd={onReachedEnd}

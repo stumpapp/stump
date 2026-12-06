@@ -12,6 +12,16 @@ vi.mock('@/scenes/book/reader/useBookPreferences', () => ({
 }))
 
 describe('ImageScalingSelect', () => {
+	const originalWarn = console.warn
+
+	beforeAll(() => {
+		console.warn = vi.fn()
+	})
+
+	afterAll(() => {
+		console.warn = originalWarn
+	})
+
 	const renderSubject = (onChange = vi.fn()) =>
 		render(<ImageScalingSelect value={ReadingImageScaleFit.Height} onChange={onChange} />)
 

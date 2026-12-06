@@ -20,13 +20,16 @@ describe('ReadingDirectionSelect', () => {
 		console.warn = originalWarn
 	})
 
-	it('should render', () => {
-		expect(renderSubject().container).not.toBeEmptyDOMElement()
+	it('should render', async () => {
+		const { container } = renderSubject()
+		await screen.findByRole('combobox')
+		expect(container).not.toBeEmptyDOMElement()
 	})
 
-	it('should properly update the reading direction', () => {
+	it('should properly update the reading direction', async () => {
 		const onChange = vi.fn()
 		renderSubject(onChange)
+		await screen.findByRole('combobox')
 		const select = screen.getByRole('combobox')
 
 		fireEvent.change(select, { target: { value: 'RTL' } })
@@ -36,9 +39,10 @@ describe('ReadingDirectionSelect', () => {
 		expect(onChange).toHaveBeenCalledWith(ReadingDirection.Ltr)
 	})
 
-	it('should not allow invalid reading directions', () => {
+	it('should not allow invalid reading directions', async () => {
 		const onChange = vi.fn()
 		renderSubject(onChange)
+		await screen.findByRole('combobox')
 
 		fireEvent.change(screen.getByRole('combobox'), { target: { value: 'invalid' } })
 		expect(onChange).not.toHaveBeenCalled()

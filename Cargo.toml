@@ -81,13 +81,13 @@ sea-orm = { version = "2.0.4", features = [
     "sqlx-sqlite",
     "sqlx-postgres",
     "sqlite-use-returning-for-3_35",
-    "runtime-tokio-native-tls",
+    "runtime-tokio-rustls",
     "debug-print",
 ] }
 sea-orm-migration = { version = "2.0.4", features = [
     "sqlx-sqlite",
     "sqlx-postgres",
-    "runtime-tokio-native-tls",
+    "runtime-tokio-rustls",
     # TODO(sea-orm): this is not released but should be enabled once avail,
     # as it makes a patch done to fix a migration bug redundant!
     # see https://github.com/stumpapp/stump/issues/1544 and

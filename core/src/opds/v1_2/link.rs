@@ -143,6 +143,7 @@ pub struct OpdsStreamLink {
 	pub mime_type: String,
 	pub last_read: Option<String>,
 	pub last_read_date: Option<String>,
+	pub api_key: Option<String>,
 }
 
 impl OpdsStreamLink {
@@ -152,6 +153,7 @@ impl OpdsStreamLink {
 		mime_type: String,
 		last_read: Option<String>,
 		last_read_date: Option<String>,
+		api_key: Option<String>,
 	) -> Self {
 		Self {
 			book_id,
@@ -159,12 +161,17 @@ impl OpdsStreamLink {
 			mime_type,
 			last_read,
 			last_read_date,
+			api_key,
 		}
 	}
 
 	pub fn write(&self, writer: &mut EventWriter<Vec<u8>>) -> CoreResult<()> {
+		let route = match &self.api_key {
+			Some(api_key) => format!("/opds/{api_key}/v1.2"),
+			None => "/opds/v1.2".to_string(),
+		};
 		let href = format!(
-			"/opds/v1.2/books/{}/pages/{{pageNumber}}?zero_based=true",
+			"{route}/books/{}/pages/{{pageNumber}}?zero_based=true",
 			self.book_id
 		);
 
@@ -227,6 +234,7 @@ mod tests {
 			"image/jpeg".to_string(),
 			Some("10".to_string()),
 			Some("2010-01-10T10:01:11Z".to_string()),
+			None,
 		);
 
 		let mut writer = EventWriter::new(Vec::new());
@@ -247,5 +255,25 @@ mod tests {
 		);
 
 		assert_eq!(result, expected_result);
+	}
+
+	#[test]
+	fn test_opds_stream_link_with_api_key() {
+		let link = OpdsStreamLink::new(
+			"123".to_string(),
+			"35".to_string(),
+			"image/jpeg".to_string(),
+			None,
+			None,
+			Some("test-key".to_string()),
+		);
+
+		let mut writer = EventWriter::new(Vec::new());
+		link.write(&mut writer).unwrap();
+
+		let result = String::from_utf8(writer.into_inner()).unwrap();
+		assert!(result.contains(
+			"href=\"/opds/test-key/v1.2/books/123/pages/{pageNumber}?zero_based=true\""
+		));
 	}
 }

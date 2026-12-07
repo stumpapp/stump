@@ -290,7 +290,8 @@ impl IntoOPDSEntry for OPDSEntryBuilder<OPDSPublicationEntity> {
 			current_page.map(|page| page.to_string()),
 			last_read_at.map(|date| date.to_string()),
 			self.api_key.clone(),
-		);
+		)
+		.with_base_path(&self.base_path);
 
 		let mib = self.data.media.size as f64 / (1024.0 * 1024.0);
 
@@ -348,8 +349,25 @@ mod tests {
 			"/mysubpath/mysvc/opds/key/v1.2/libraries/123"
 		);
 	}
+
+	#[tokio::test]
+	async fn builder_supports_subpaths_for_page_streaming() {
+		let entry = OPDSEntryBuilder::new(book(), Some("key".to_string()))
+			.with_base_path("/mysubpath/mysvc")
+			.into_opds_entry()
+			.await;
+
+		let mut writer = EventWriter::new(Vec::new());
+		entry.write(&mut writer).unwrap();
+		let result = String::from_utf8(writer.into_inner()).unwrap();
+
+		assert!(result.contains(
+			"href=\"/mysubpath/mysvc/opds/key/v1.2/books/456/pages/{pageNumber}?zero_based=true\""
+		));
+	}
 	use std::str::FromStr;
 
+	use models::entity::media;
 	use models::shared::enums::FileStatus;
 
 	use super::*;
@@ -441,6 +459,34 @@ mod tests {
 			status: FileStatus::Ready,
 			thumbnail_meta: None,
 			thumbnail_path: None,
+		}
+	}
+
+	fn book() -> OPDSPublicationEntity {
+		OPDSPublicationEntity {
+			media: media::Model {
+				id: "456".to_string(),
+				name: "A book".to_string(),
+				created_at: chrono::Utc::now().into(),
+				updated_at: Some(chrono::Utc::now().into()),
+				deleted_at: None,
+				extension: "cbz".to_string(),
+				path: "book.cbz".to_string(),
+				status: FileStatus::Ready,
+				hash: None,
+				koreader_hash: None,
+				series_id: None,
+				library_id: "123".to_string(),
+				pages: 10,
+				modified_at: None,
+				size: 2000,
+				thumbnail_meta: None,
+				thumbnail_path: None,
+				is_oneshot: false,
+			},
+			metadata: None,
+			series: None,
+			reading_session: None,
 		}
 	}
 

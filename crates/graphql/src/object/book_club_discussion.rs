@@ -4,7 +4,7 @@ use models::entity::{
 };
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect, prelude::*};
 
-use crate::data::CoreContext;
+use crate::data::{AuthContext, CoreContext};
 use crate::object::book_club_book::BookClubBook;
 
 #[derive(Debug, SimpleObject)]
@@ -56,7 +56,8 @@ impl BookClubDiscussion {
 				}
 
 				if let Some(ref book_entity_id) = book.book_entity_id {
-					let record = media::Entity::find_by_id(book_entity_id.clone())
+					let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
+					let record = media::Entity::find_for_user(user)
 						.left_join(media_metadata::Entity)
 						.select_only()
 						.column(media::Column::Name)

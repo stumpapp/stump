@@ -351,7 +351,14 @@ impl IntoResponse for APIErrorResponse {
 			"message": self.message,
 		});
 
-		tracing::error!(error = ?self, "API error response");
+		if self.status.is_server_error() {
+			tracing::error!(error = ?self, "API error response");
+		} else {
+			tracing::debug!(error = ?self, "API error response");
+			// ^ these can be a little noisy for some endpoints that are semantic/properly-restful, e.g.
+			// a 404 for a missing avatar image, so we log at debug so they don't show up unless
+			// logging is tuned up
+		}
 
 		let base_response = Json(body).into_response();
 

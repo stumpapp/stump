@@ -2924,7 +2924,11 @@
 			"allSettings": "Tous les paramètres",
 			"separateSecondPage": "Séparer la deuxième page",
 			"tapSidesToNavigate": "Appuyer sur les côtés pour naviguer",
-			"panZoomWithoutCtrl": "Déplacer et zoomer sans Ctrl / Cmd"
+			"panZoomWithoutCtrl": "Déplacer et zoomer sans Ctrl / Cmd",
+			"doubleTapZoom": {
+				"label": "Zoom par double appui",
+				"description": "Niveau de zoom lors d'un double appui sur la page (0 pour désactiver)"
+			}
 		},
 		"homeSections": {
 			"continueReading": {

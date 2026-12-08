@@ -52,8 +52,10 @@ RUN corepack enable
 
 RUN --mount=type=cache,target=/usr/local/yarn/.cache,id=${TARGETARCH} \
     # https://github.com/nodejs/docker-node/issues/1335
-    YARN_ENABLE_GLOBAL_CACHE=false YARN_CACHE_FOLDER=/usr/local/yarn/.cache YARN_HTTP_TIMEOUT=5m yarn install --immutable && \
-    yarn web build && \
+    # see also https://github.com/yarnpkg/berry/issues/1803#issuecomment-2118168675 !!
+    YARN_ENABLE_GLOBAL_CACHE=false YARN_CACHE_FOLDER=/usr/local/yarn/.cache YARN_HTTP_TIMEOUT=5m yarn install --immutable --mode=skip-build && \
+    yarn workspaces focus @stump/web && \
+    yarn workspace @stump/web build && \
     mv ./apps/web/dist/ ./build && \
     if [ ! -d "./build" ] || [ ! "$(ls -A ./build)" ]; then exit 1; fi
 

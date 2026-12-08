@@ -10,18 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as DocsChar123Char125DotmdRouteImport } from './routes/docs/{$}[.]md'
-import { Route as DocsSplatRouteImport } from './routes/docs/$'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
+import { Route as DocsSplatRouteImport } from './routes/docs/$'
+import { Route as DocsChar123Char125DotmdRouteImport } from './routes/docs/{$}[.]md'
 
 const IndexRoute = IndexRouteImport.update({
 	id: '/',
 	path: '/',
 	getParentRoute: () => rootRouteImport,
 } as any)
-const DocsChar123Char125DotmdRoute = DocsChar123Char125DotmdRouteImport.update({
-	id: '/docs/{$}.md',
-	path: '/docs/{$}.md',
+const ApiSearchRoute = ApiSearchRouteImport.update({
+	id: '/api/search',
+	path: '/api/search',
 	getParentRoute: () => rootRouteImport,
 } as any)
 const DocsSplatRoute = DocsSplatRouteImport.update({
@@ -29,9 +29,9 @@ const DocsSplatRoute = DocsSplatRouteImport.update({
 	path: '/docs/$',
 	getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSearchRoute = ApiSearchRouteImport.update({
-	id: '/api/search',
-	path: '/api/search',
+const DocsChar123Char125DotmdRoute = DocsChar123Char125DotmdRouteImport.update({
+	id: '/docs/{$}.md',
+	path: '/docs/{$}.md',
 	getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -78,11 +78,11 @@ declare module '@tanstack/react-router' {
 			preLoaderRoute: typeof IndexRouteImport
 			parentRoute: typeof rootRouteImport
 		}
-		'/docs/{$}.md': {
-			id: '/docs/{$}.md'
-			path: '/docs/{$}.md'
-			fullPath: '/docs/{$}.md'
-			preLoaderRoute: typeof DocsChar123Char125DotmdRouteImport
+		'/api/search': {
+			id: '/api/search'
+			path: '/api/search'
+			fullPath: '/api/search'
+			preLoaderRoute: typeof ApiSearchRouteImport
 			parentRoute: typeof rootRouteImport
 		}
 		'/docs/$': {
@@ -92,11 +92,11 @@ declare module '@tanstack/react-router' {
 			preLoaderRoute: typeof DocsSplatRouteImport
 			parentRoute: typeof rootRouteImport
 		}
-		'/api/search': {
-			id: '/api/search'
-			path: '/api/search'
-			fullPath: '/api/search'
-			preLoaderRoute: typeof ApiSearchRouteImport
+		'/docs/{$}.md': {
+			id: '/docs/{$}.md'
+			path: '/docs/{$}.md'
+			fullPath: '/docs/{$}.md'
+			preLoaderRoute: typeof DocsChar123Char125DotmdRouteImport
 			parentRoute: typeof rootRouteImport
 		}
 	}

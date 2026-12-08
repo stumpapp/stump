@@ -58,7 +58,6 @@ impl BookClubDiscussion {
 				if let Some(ref book_entity_id) = book.book_entity_id {
 					let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
 					let record = media::Entity::find_for_user(user)
-						.left_join(media_metadata::Entity)
 						.select_only()
 						.column(media::Column::Name)
 						.column(media_metadata::Column::Title)

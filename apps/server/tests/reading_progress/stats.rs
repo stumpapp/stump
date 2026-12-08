@@ -1,5 +1,6 @@
 use models::entity::reading_session;
 use sea_orm::{EntityTrait, prelude::*};
+use serde_json::json;
 
 use crate::common::{
 	TestApp,
@@ -133,6 +134,49 @@ async fn fetch_library_stats(app: &TestApp, library_id: &str) -> serde_json::Val
 		.and_then(|library| library.get("stats"))
 		.cloned()
 		.expect("expected library stats in GraphQL response")
+}
+
+async fn fetch_my_reading_stats(app: &TestApp) -> serde_json::Value {
+	let response = app
+		.execute_gql(
+			r#"query Stats($range: DateRangeInput!) {
+				myReadingStats(range: $range) {
+					timeToFinish { sampleSize medianActiveSeconds }
+					totals {
+						totalSeconds
+						sessionCount
+						finishedCount
+						activeDayCount
+					}
+				}
+			}"#,
+			Some(json!({ "range": { "start": null, "end": null } })),
+		)
+		.await;
+
+	response
+		.get("data")
+		.and_then(|data| data.get("myReadingStats"))
+		.cloned()
+		.expect("should have myReadingStats")
+}
+
+#[tokio::test]
+async fn test_my_reading_stats_finished_readthrough() {
+	let app = setup().await;
+	create_nth_readthrough(&app, "black_science_1", 1).await;
+
+	let stats = fetch_my_reading_stats(&app).await;
+	assert_eq!(stats["totals"]["totalSeconds"], 600);
+	assert_eq!(stats["totals"]["finishedCount"], 1);
+	// ^ a little unclear but these are the defaults when using create_nth_readthrough
+
+	let time_to_finish = stats["timeToFinish"]
+		.as_array()
+		.expect("should be an array");
+	assert_eq!(time_to_finish.len(), 1);
+	assert_eq!(time_to_finish[0]["sampleSize"], 1);
+	assert_eq!(time_to_finish[0]["medianActiveSeconds"], 600);
 }
 
 #[tokio::test]

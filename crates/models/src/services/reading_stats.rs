@@ -289,7 +289,7 @@ async fn load_finished_readthroughs(
 			m.pages,
 			MIN(rs.session_date) AS first_date,
 			MAX(CASE WHEN rs.status = 'FINISHED' THEN rs.session_date END) AS last_date,
-			COALESCE(SUM(rs.elapsed_seconds), 0) AS active_seconds
+			CAST(COALESCE(SUM(rs.elapsed_seconds), 0) AS BIGINT) AS active_seconds
 		FROM reading_sessions rs
 		INNER JOIN media m ON m.id = rs.media_id
 		INNER JOIN series s ON s.id = m.series_id

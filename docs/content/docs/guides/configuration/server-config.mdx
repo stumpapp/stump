@@ -115,7 +115,7 @@ Overrides the path where Stump stores its database file. By default this path is
 
 ### STUMP_DB_URL
 
-The database connection URL. Technically, this will work for either PostgreSQL or SQLite, but [STUMP_DB_PATH](#stump_db_path) is the preferred way to configure SQLite.
+The database connection URL. This works for either PostgreSQL or SQLite, but [STUMP_DB_PATH](#stump_db_path) is the preferred way to configure SQLite.
 
 | Type   | Default Value | TOML Key                  |
 | ------ | ------------- | ------------------------- |
@@ -123,7 +123,7 @@ The database connection URL. Technically, this will work for either PostgreSQL o
 
 ### STUMP_DB_HOST
 
-The host of the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DATABASE_URL](#stump_database_url) is set.
+The host of the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DB_URL](#stump_db_url) is set.
 
 | Type   | Default Value | TOML Key                  |
 | ------ | ------------- | ------------------------- |
@@ -131,7 +131,7 @@ The host of the database. This is only used when connecting to a PostgreSQL data
 
 ### STUMP_DB_PORT
 
-The port of the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DATABASE_URL](#stump_database_url) is set.
+The port of the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DB_URL](#stump_db_url) is set.
 
 | Type    | Default Value | TOML Key                  |
 | ------- | ------------- | ------------------------- |
@@ -139,7 +139,7 @@ The port of the database. This is only used when connecting to a PostgreSQL data
 
 ### STUMP_DB_USER
 
-The username for the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DATABASE_URL](#stump_database_url) is set.
+The username for the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DB_URL](#stump_db_url) is set.
 
 | Type   | Default Value | TOML Key                  |
 | ------ | ------------- | ------------------------- |
@@ -147,7 +147,7 @@ The username for the database. This is only used when connecting to a PostgreSQL
 
 ### STUMP_DB_PASSWORD
 
-The password for the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DATABASE_URL](#stump_database_url) is set.
+The password for the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DB_URL](#stump_db_url) is set.
 
 | Type   | Default Value | TOML Key                  |
 | ------ | ------------- | ------------------------- |
@@ -155,7 +155,7 @@ The password for the database. This is only used when connecting to a PostgreSQL
 
 ### STUMP_DB_NAME
 
-The name of the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DATABASE_URL](#stump_database_url) is set.
+The name of the database. This is only used when connecting to a PostgreSQL database, and not required if [STUMP_DB_URL](#stump_db_url) is set.
 
 | Type   | Default Value | TOML Key                  |
 | ------ | ------------- | ------------------------- |

@@ -12,6 +12,8 @@ Non-security bugs can be reported through the normal issue tracker, but please m
 
 If you have a security issue to report that would be inappropriate or potentially dangerous to report through the normal issue tracker (e.g., if it might alert potential attackers to a vulnerability before it can be fixed), please report it privately by emailing me directly at [oromei@proton.me](mailto:oromei@proton.me). I will try my best to respond within a reasonable timeframe, but please understand that I build Stump in my spare time and may not be able to respond immediately.
 
+Features that are documented as experimental (for example, book clubs and metadata fetching) are not considered stable, and known limitations in them may exist, including around access control. Issues in experimental features that require an authenticated user and have limited impact (e.g., exposure of catalog metadata) can be reported through the normal issue tracker. Please continue to use private reporting for issues for anything with **serious impact** (e.g., remote code execution, authentication bypass, access to files or data a user should not be able to, etc).
+
 ## Supported Versions
 
 Generally speaking, I try to only officially support the latest release. It isn't feasible for me to support multiple versions of Stump at a time, especially when considering the complex version matrix between the server and client apps.

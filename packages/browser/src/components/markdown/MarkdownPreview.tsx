@@ -3,9 +3,19 @@ import { cn, cx, Divider, Heading, Text } from '@stump/components'
 import { forwardRef, PropsWithChildren, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
+import rehypeSanitize, { defaultSchema, type Options } from 'rehype-sanitize'
 import remarkDirective from 'remark-directive'
 import remarkDirectiveRehype from 'remark-directive-rehype'
 import remarkGfm from 'remark-gfm'
+
+const sanitizeSchema: Options = {
+	...defaultSchema,
+	tagNames: [...(defaultSchema.tagNames ?? []), 'spoiler', 'youtube-video'],
+	attributes: {
+		...defaultSchema.attributes,
+		'youtube-video': ['id'],
+	},
+}
 
 type Props = {
 	children: string
@@ -16,7 +26,7 @@ export default function MarkdownPreview({ children, className }: Props) {
 	return (
 		<ReactMarkdown
 			remarkPlugins={[remarkDirective, remarkDirectiveRehype, remarkGfm]}
-			rehypePlugins={[rehypeRaw]}
+			rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
 			className={cn('text-foreground', className)}
 			components={{
 				h1: ({ ref: _, ...props }) => (
@@ -49,11 +59,26 @@ export default function MarkdownPreview({ children, className }: Props) {
 	)
 }
 
-const YouTubeVideo = ({ id, children }: PropsWithChildren<{ id: string }>) => (
-	<iframe src={'https://www.youtube.com/embed/' + id} width="200" height="200">
-		{children}
-	</iframe>
-)
+const YouTubeVideo = ({ id, children }: PropsWithChildren<{ id?: string }>) => {
+	const videoId = id?.replace(/^user-content-/, '')
+
+	if (!videoId || !/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null
+
+	return (
+		<iframe
+			src={'https://www.youtube.com/embed/' + videoId}
+			width="200"
+			height="200"
+			sandbox="allow-scripts allow-same-origin allow-presentation"
+			referrerPolicy="strict-origin-when-cross-origin"
+			loading="lazy"
+			allow="encrypted-media; picture-in-picture"
+			title="YouTube video"
+		>
+			{children}
+		</iframe>
+	)
+}
 
 /**
  * A spoiler component, e.g. :spoiler[hidden text]

@@ -95,7 +95,7 @@
 		"expo-system-ui": "~58.0.7",
 		"expo-web-browser": "~58.0.7",
 		"expo-widgets": "~58.0.25",
-		"fast-xml-parser": "^5.11.2",
+		"fast-xml-parser": "^5.12.1",
 		"intl-pluralrules": "^2.0.1",
 		"js-md5": "^0.8.3",
 		"lodash": "^4.18.1",

@@ -17,7 +17,7 @@
 	"devDependencies": {
 		"@types/lodash": "^4.17.21",
 		"@types/qs": "^6.15.1",
-		"fast-xml-parser": "^5.11.2",
+		"fast-xml-parser": "^5.12.1",
 		"ts-essentials": "^10.2.0",
 		"typescript": "^6.0.3",
 		"vitest": "^5.1.2"

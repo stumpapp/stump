@@ -6,12 +6,9 @@ description: Installing Stump using Docker
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 
 <Callout type="info">
-Please ensure to adjust `PUID` and `PGID` to the user your config and data directories belong to.
-You can print those by executing:
+By default, the entrypoint uses `PUID` and `PGID` to set the identity Stump runs as. You can set these to the user and group that should own your config and data directories.
 
-```bash copy
-echo -e "PUID=$(id -u)\nPGID=$(id -g)"
-```
+Alternatively, start the container as a non-root user with `user:`. In that mode, `PUID` and `PGID` are ignored, and mounted directories are assumed to be accessible to that user. See [Run as a specific container user](#run-as-a-specific-container-user) below.
 </Callout>
 
 You have two options for spinning up a container based on your preference:
@@ -60,16 +57,38 @@ The instructions for both options are provided below
         --restart unless-stopped \
         aaronleopold/stump:latest
       ```
-      
+
       If you prefer bind mounts, you can swap out the two `--volume` lines with:
-      
+
       ```bash copy
       --mount type=volume,source=/home/aaronleopold/.stump,target=/config \
       --mount type=volume,source=/media/books,target=/data \
       ```
-  
+
   </Tab>
 </Tabs>
+
+## Run as a specific container user
+
+To run Stump as a non-root user, set the `user` option in your compose file. This will bypass anything you set `PUID`/`PGID` to:
+
+```yaml copy
+services:
+  stump:
+    image: aaronleopold/stump:latest
+    container_name: stump
+    user: "1001:1001" # <- the primary demonstration
+    group_add:
+      - "2001" # optional, e.g. if you put your media behind a different group for access
+    ports:
+      - "10801:10801"
+    volumes:
+      - /home/docker/volumes/stump/config:/config
+      - /data/media/books:/books:ro
+    environment:
+      - TZ=America/Phoenix
+    restart: unless-stopped
+```
 
 ### Definitions
 

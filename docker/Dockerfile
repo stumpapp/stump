@@ -110,9 +110,11 @@ LABEL org.opencontainers.image.title="Stump" \
 RUN [ "/busybox/ln", "-s", "/busybox/sh", "/bin/sh" ]
 RUN ln -s /busybox/env /usr/bin/env
 
-# TODO(distroless): Ensure locales aren't messed up
-# RUN apt-get update && apt-get install -y locales-all && rm -rf /var/lib/apt/lists/*; \
-#     mkdir -p config && mkdir -p data && mkdir -p app
+RUN mkdir -p /config /data \
+    # root owns the directories and assumes group 0
+    && chown root:0 /config /data \
+    # gives the owner and group perms for r/w/x, others get r/x
+    && chmod 775 /config /data
 
 COPY --from=builder /app/stump_server /app/stump
 COPY --from=pdfium /pdfium /opt/pdfium
@@ -126,7 +128,8 @@ ENV STUMP_CONFIG_DIR=/config \
     STUMP_PORT=${PORT} \
     STUMP_IN_DOCKER=true \
     PDFIUM_PATH=/opt/pdfium/lib/libpdfium.so \
-    API_VERSION=v1
+    API_VERSION=v1 \
+    TZ=UTC
 
 WORKDIR /app
 

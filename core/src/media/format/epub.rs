@@ -281,23 +281,39 @@ impl EpubPublication {
 
 	fn build_toc_title_index(
 		&self,
-	) -> (HashMap<String, String>, HashMap<String, String>) {
+	) -> (HashMap<String, String>, HashMap<String, Option<String>>) {
+		let root_base = self
+			.doc
+			.root_base
+			.to_string_lossy()
+			.trim_matches('/')
+			.to_string();
 		let mut by_path = HashMap::with_capacity(self.doc.toc.len());
-		let mut by_file_name = HashMap::new();
+		let mut by_file_name: HashMap<String, Option<String>> = HashMap::new();
 		for nav in &self.doc.toc {
 			let raw = nav.content.to_string_lossy();
 			let without_fragment = raw.split('#').next().unwrap_or(raw.as_ref());
 			let normalized = without_fragment.trim_start_matches('/');
 			if !normalized.is_empty() {
+				let is_new_path = !by_path.contains_key(normalized);
 				by_path
 					.entry(normalized.to_string())
 					.or_insert_with(|| nav.label.clone());
-				if let Some(file_name) =
-					Path::new(normalized).file_name().and_then(|n| n.to_str())
+				if !root_base.is_empty()
+					&& !normalized.starts_with(&format!("{root_base}/"))
 				{
-					by_file_name
-						.entry(file_name.to_string())
-						.or_insert_with(|| nav.label.clone());
+					let resolved = format!("{root_base}/{normalized}");
+					by_path.entry(resolved).or_insert_with(|| nav.label.clone());
+				}
+				if is_new_path {
+					if let Some(file_name) =
+						Path::new(normalized).file_name().and_then(|n| n.to_str())
+					{
+						by_file_name
+							.entry(file_name.to_string())
+							.and_modify(|existing| *existing = None)
+							.or_insert_with(|| Some(nav.label.clone()));
+					}
 				}
 			}
 		}
@@ -377,6 +393,18 @@ impl OpenPublication for EpubPublication {
 
 	fn spine(&mut self) -> Result<Vec<PublicationSpineItem>, ReadiumError> {
 		let (toc_by_path, toc_by_file_name) = self.build_toc_title_index();
+		let mut spine_basename_counts: HashMap<String, usize> =
+			HashMap::with_capacity(self.doc.spine.len());
+		for item in &self.doc.spine {
+			if let Some(res) = self.doc.resources.get(&item.idref) {
+				if let Some(file_name) = res.path.file_name().and_then(|n| n.to_str()) {
+					*spine_basename_counts
+						.entry(file_name.to_string())
+						.or_insert(0) += 1;
+				}
+			}
+		}
+
 		let mut items = Vec::with_capacity(self.doc.spine.len());
 
 		for (spine_index, item) in self.doc.spine.iter().enumerate() {
@@ -389,10 +417,14 @@ impl OpenPublication for EpubPublication {
 							.get(normalized_pkg)
 							.or_else(|| toc_by_path.get(&item.idref))
 							.or_else(|| {
-								Path::new(normalized_pkg)
+								let file_name = Path::new(normalized_pkg)
 									.file_name()
-									.and_then(|n| n.to_str())
-									.and_then(|name| toc_by_file_name.get(name))
+									.and_then(|n| n.to_str())?;
+								if spine_basename_counts.get(file_name) == Some(&1) {
+									toc_by_file_name.get(file_name)?.as_ref()
+								} else {
+									None
+								}
 							})
 							.cloned();
 						(Some(pkg_path), res.mime.clone(), title)
@@ -730,5 +762,90 @@ mod tests {
 		let invalid_os = OsString::from_vec(vec![255]);
 		let err = path_to_utf8_string(Path::new(&invalid_os)).unwrap_err();
 		assert!(matches!(err, ReadiumError::EpubRead(_)));
+	}
+
+	#[test]
+	fn spine_does_not_collide_toc_titles_on_shared_basename() {
+		let temp = tempfile::tempdir().expect("tempdir");
+		let path = temp.path().join("shared_basename.epub");
+		{
+			let file = File::create(&path).expect("create epub");
+			let mut zip = zip::ZipWriter::new(file);
+			let zip_options = zip::write::FileOptions::<()>::default();
+
+			zip.start_file("mimetype", zip_options).expect("mimetype");
+			zip.write_all(b"application/epub+zip")
+				.expect("mimetype bytes");
+			zip.start_file("META-INF/container.xml", zip_options)
+				.expect("container");
+			zip.write_all(
+				br#"<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+	<rootfiles>
+		<rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+	</rootfiles>
+</container>"#,
+			)
+			.expect("container bytes");
+
+			zip.start_file("OEBPS/content.opf", zip_options)
+				.expect("opf");
+			zip.write_all(
+				br#"<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid">
+	<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+		<dc:identifier id="uid">urn:uuid:stump-toc-collision</dc:identifier>
+		<dc:title>Collision Test</dc:title>
+		<dc:language>en</dc:language>
+	</metadata>
+	<manifest>
+		<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+		<item id="p1" href="part1/index.xhtml" media-type="application/xhtml+xml"/>
+		<item id="p2" href="part2/index.xhtml" media-type="application/xhtml+xml"/>
+	</manifest>
+	<spine toc="ncx">
+		<itemref idref="p1"/>
+		<itemref idref="p2"/>
+	</spine>
+</package>"#,
+			)
+			.expect("opf bytes");
+
+			zip.start_file("OEBPS/toc.ncx", zip_options).expect("ncx");
+			zip.write_all(
+				br#"<?xml version="1.0" encoding="UTF-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+	<navMap>
+		<navPoint id="navPoint-1" playOrder="1">
+			<navLabel><text>Part One</text></navLabel>
+			<content src="part1/index.xhtml"/>
+		</navPoint>
+	</navMap>
+</ncx>"#,
+			)
+			.expect("ncx bytes");
+
+			for entry in ["OEBPS/part1/index.xhtml", "OEBPS/part2/index.xhtml"] {
+				zip.start_file(entry, zip_options).expect("chapter");
+				zip.write_all(
+					br#"<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Body</p></body></html>"#,
+				)
+				.expect("chapter bytes");
+			}
+
+			zip.finish().expect("finish zip");
+		}
+
+		let doc = EpubDoc::new(&path).expect("open epub");
+		let mut publication = EpubPublication {
+			path,
+			doc,
+			zip_index: None,
+		};
+		let spine = publication.spine().expect("spine");
+		assert_eq!(spine.len(), 2);
+		assert_eq!(spine[0].title.as_deref(), Some("Part One"));
+		assert_eq!(spine[1].title, None);
 	}
 }

@@ -11,12 +11,8 @@ use models::{
 	},
 	shared::ordering::OrderDirection,
 };
-use sea_orm::{
-	Condition, ExprTrait, QueryOrder, QuerySelect,
-	prelude::*,
-	sea_query::{Expr, Func},
-};
-use stump_core::{media::format::readium_extensions, readium::ReadiumManifestGenerator};
+use sea_orm::{QueryOrder, QuerySelect, prelude::*};
+use stump_core::readium::ReadiumManifestGenerator;
 use tokio::task::spawn_blocking;
 
 use crate::{
@@ -27,7 +23,7 @@ use crate::{
 	},
 	object::{
 		bookmark::Bookmark, media::Media, media_annotation::MediaAnnotation,
-		reading_timeline::SessionEvent,
+		reading_timeline::SessionEvent, readium_extension_condition,
 	},
 };
 
@@ -146,14 +142,7 @@ impl ReadingSession {
 	async fn chapters_read(&self, ctx: &Context<'_>) -> Result<Vec<String>> {
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
-		let exts = readium_extensions();
-		let ext_condition = if exts.is_empty() {
-			Condition::all().add(Expr::val(false))
-		} else {
-			Condition::all().add(
-				Expr::expr(Func::lower(Expr::col(media::Column::Extension))).is_in(exts),
-			)
-		};
+		let ext_condition = readium_extension_condition();
 
 		let selection = media::Entity::find_by_id(self.model.media_id.clone())
 			.select_only()

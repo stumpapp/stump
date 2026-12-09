@@ -312,8 +312,9 @@ pub fn get_cover_content_type(
 		.unwrap_or_else(|| DEFAULT_EPUB_COVER_ID.to_string());
 
 	if let Some(res) = epub_file.resources.get(&cover_id) {
-		if res.mime.starts_with("image/") {
-			return Ok(Some(res.mime.parse::<ContentType>().unwrap_or_default()));
+		let ct = res.mime.parse::<ContentType>().unwrap_or_default();
+		if ct.is_image() {
+			return Ok(Some(ct));
 		}
 	}
 

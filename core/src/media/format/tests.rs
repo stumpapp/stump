@@ -41,6 +41,10 @@ fn test_file_name_matching() {
 	assert!(epub.matches_file_name("BOOK.EPUB"));
 	assert!(!epub.matches_file_name(".epub"));
 	assert!(!epub.matches_file_name("subdir/.epub"));
+	assert!(!epub.matches_file_name("subdir\\.epub"));
+	assert!(epub.matches_file_name("subdir\\book.epub"));
+	assert!(!epub.matches_file_name("dir.epub/"));
+	assert!(!epub.matches_file_name("dir.epub\\"));
 	assert!(!epub.matches_file_name("book.epub "));
 	assert!(!epub.matches_file_name("book.pdf"));
 
@@ -120,6 +124,22 @@ fn test_misnamed_archive_falls_back_to_sniffed_handler() {
 	let disguised_bin = temp.path().join("archive.bin");
 	std::fs::copy(get_test_zip_path(), &disguised_bin).expect("copy zip");
 	assert!(detect_path(&disguised_bin).is_none());
+
+	// Real on-disk dotfiles with valid magic bytes must NEVER be treated as extensionless books.
+	let dot_epub = temp.path().join(".epub");
+	std::fs::copy(get_test_epub_path(), &dot_epub).expect("copy epub to .epub");
+	assert!(detect_path(&dot_epub).is_none());
+	assert!(!is_supported_path(&dot_epub));
+
+	let dot_cbz = temp.path().join(".cbz");
+	std::fs::copy(get_test_zip_path(), &dot_cbz).expect("copy zip to .cbz");
+	assert!(detect_path(&dot_cbz).is_none());
+	assert!(!is_supported_path(&dot_cbz));
+
+	let dot_pdf = temp.path().join(".pdf");
+	std::fs::copy(get_test_pdf_path(), &dot_pdf).expect("copy pdf to .pdf");
+	assert!(detect_path(&dot_pdf).is_none());
+	assert!(!is_supported_path(&dot_pdf));
 }
 
 #[test]
@@ -253,6 +273,13 @@ async fn test_open_publication_and_capabilities_on_misnamed_epub() {
 
 	let publication = open_publication(&misnamed_zip).expect("open misnamed epub");
 	assert!(publication.raw_spine_len() > 0);
+
+	// Spoofed non-EPUB bytes named `fake.epub` must return UnsupportedFormat, not EpubOpen.
+	let fake_epub = temp.path().join("fake.epub");
+	let png_magic = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR";
+	std::fs::write(&fake_epub, png_magic).expect("write fake epub");
+	let err = open_publication(&fake_epub).err().expect("expected error");
+	assert!(matches!(err, ReadiumError::UnsupportedFormat(_)));
 }
 
 #[test]

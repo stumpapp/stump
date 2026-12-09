@@ -90,8 +90,10 @@ impl FormatDescriptor {
 }
 
 pub(crate) fn matches_extension_list(file_name: &str, extensions: &[&str]) -> bool {
-	let Some(base_name) = Path::new(file_name).file_name().and_then(|n| n.to_str())
-	else {
+	if file_name.ends_with(['/', '\\']) {
+		return false;
+	}
+	let Some(base_name) = file_name.rsplit(['/', '\\']).next() else {
 		return false;
 	};
 	extensions.iter().any(|ext| {

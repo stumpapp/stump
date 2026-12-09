@@ -1,15 +1,11 @@
 use async_graphql::{ComplexObject, Context, Result, SimpleObject};
 use models::{entity::media, shared::readium::ReadiumLocator};
 use num_traits::ToPrimitive;
-use sea_orm::{
-	Condition, ExprTrait, QuerySelect,
-	prelude::*,
-	sea_query::{Expr, Func},
-};
-use stump_core::{media::format::readium_extensions, readium::ReadiumManifestGenerator};
+use sea_orm::{QuerySelect, prelude::*};
+use stump_core::readium::ReadiumManifestGenerator;
 use tokio::task::spawn_blocking;
 
-use crate::data::CoreContext;
+use crate::{data::CoreContext, object::readium_extension_condition};
 
 /// the current reading position for a book, derived from the latest session
 /// with the highest `readthrough_number`
@@ -54,14 +50,7 @@ impl ResumeReadingCursor {
 
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
-		let exts = readium_extensions();
-		let ext_condition = if exts.is_empty() {
-			Condition::all().add(Expr::val(false))
-		} else {
-			Condition::all().add(
-				Expr::expr(Func::lower(Expr::col(media::Column::Extension))).is_in(exts),
-			)
-		};
+		let ext_condition = readium_extension_condition();
 
 		let Some(book) = media::Entity::find_by_id(self.media_id.clone())
 			.select_only()

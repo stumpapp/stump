@@ -102,6 +102,20 @@ async fn sniff_content_type_async(path: &Path) -> Option<ContentType> {
 		.flatten()
 }
 
+fn is_extensionless_file_name(file_name: &str) -> bool {
+	if file_name.ends_with(['/', '\\']) {
+		return false;
+	}
+	let base_name = file_name.rsplit(['/', '\\']).next().unwrap_or(file_name);
+	!base_name.is_empty()
+		&& !base_name.starts_with('.')
+		&& Path::new(base_name).extension().is_none()
+}
+
+fn should_sniff_path(file_name: &str) -> bool {
+	by_file_name(file_name).is_some() || is_extensionless_file_name(file_name)
+}
+
 fn detect_by_name_and_sniff(
 	file_name: &str,
 	sniffed: Option<ContentType>,
@@ -116,9 +130,9 @@ fn detect_by_name_and_sniff(
 	}
 
 	// Pass 2: Misnamed archive/book recovery (e.g., a RAR file renamed `.cbz`) when
-	// the filename either has an existing book extension or has no extension at all.
+	// the filename either has an existing book extension or is a non-dotfile without an extension.
 	let has_known_book_ext = by_file_name(file_name).is_some();
-	let has_no_ext = Path::new(file_name).extension().is_none();
+	let has_no_ext = is_extensionless_file_name(file_name);
 	if let Some(ct) = sniffed.filter(|ct| *ct != ContentType::UNKNOWN) {
 		if has_known_book_ext || has_no_ext {
 			if let Some(exact) = HANDLERS
@@ -147,14 +161,10 @@ fn detect_by_name_and_sniff(
 	None
 }
 
-fn should_sniff_path(path: &Path, file_name: &str) -> bool {
-	by_file_name(file_name).is_some() || path.extension().is_none()
-}
-
 /// Detect the format handler for a filesystem path synchronously.
 pub fn detect_path(path: &Path) -> Option<&'static dyn MediaFormatHandler> {
 	let file_name = path.file_name()?.to_string_lossy();
-	if !should_sniff_path(path, &file_name) {
+	if !should_sniff_path(&file_name) {
 		return None;
 	}
 	let sniffed = sniff_content_type_sync(path);
@@ -164,7 +174,7 @@ pub fn detect_path(path: &Path) -> Option<&'static dyn MediaFormatHandler> {
 /// Detect the format handler for a filesystem path asynchronously (offloads sniffing).
 pub async fn detect_path_async(path: &Path) -> Option<&'static dyn MediaFormatHandler> {
 	let file_name = path.file_name()?.to_string_lossy();
-	if !should_sniff_path(path, &file_name) {
+	if !should_sniff_path(&file_name) {
 		return None;
 	}
 	let sniffed = sniff_content_type_async(path).await;
@@ -220,14 +230,9 @@ pub fn kobo_extensions() -> Vec<&'static str> {
 pub fn open_publication(
 	path: &Path,
 ) -> Result<Box<dyn OpenPublication>, crate::readium::ReadiumError> {
-	let handler = path
-		.file_name()
-		.and_then(|s| by_file_name(&s.to_string_lossy()))
-		.filter(|handler| handler.as_publication().is_some())
-		.or_else(|| detect_path(path))
-		.ok_or_else(|| {
-			crate::readium::ReadiumError::UnsupportedFormat(path.display().to_string())
-		})?;
+	let handler = detect_path(path).ok_or_else(|| {
+		crate::readium::ReadiumError::UnsupportedFormat(path.display().to_string())
+	})?;
 	let source = handler.as_publication().ok_or_else(|| {
 		crate::readium::ReadiumError::UnsupportedFormat(
 			handler.descriptor().display_name.to_string(),
@@ -287,7 +292,7 @@ pub fn validate_series_upload_entry(
 			)));
 		}
 		let body = buf.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&buf);
-		serde_json::from_slice::<serde_json::Value>(body).map_err(|_| {
+		serde_json::from_slice::<serde::de::IgnoredAny>(body).map_err(|_| {
 			MediaProcessorError::UnsupportedFile(format!(
 				"Zip contents {file_name} is not valid JSON"
 			))

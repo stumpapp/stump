@@ -22,7 +22,7 @@ use stump_core::{
 	config::StumpConfig,
 	fs_utils::ContentType,
 	image::{GenericImageProcessor, ImageProcessor},
-	media::processor::get_page,
+	media::processor::{extract_cover, get_page},
 	opds::{
 		v1_2::{
 			entry::{IntoOPDSEntry, OPDSEntryBuilder, OpdsEntry},
@@ -911,7 +911,9 @@ async fn get_book_thumbnail(
 	};
 
 	let (content_type, image_buffer) =
-		get_page(PathBuf::from(book.path), 1, &adjusted_config).await?;
+		extract_cover(PathBuf::from(book.path), &adjusted_config)
+			.await?
+			.ok_or_else(|| APIError::NotFound("No cover available".to_string()))?;
 
 	handle_opds_image_response(content_type, image_buffer)
 }

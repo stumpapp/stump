@@ -1,11 +1,16 @@
 use crate::data::{AuthContext, CoreContext};
 use async_graphql::{ComplexObject, Context, Result, SimpleObject};
-use epub::doc::{EpubDoc, NavPoint};
 use models::entity::{bookmark, media, media_annotation};
 use sea_orm::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::io::{Read, Seek};
-use std::{collections::HashMap, path::PathBuf};
+use std::{
+	collections::HashMap,
+	path::{Path, PathBuf},
+};
+use stump_core::media::format::{
+	PublicationOutline, PublicationTocEntry, load_publication_outline,
+};
+use tokio::task::spawn_blocking;
 
 use super::bookmark::Bookmark;
 use super::media::Media;
@@ -18,17 +23,13 @@ pub struct EpubContent {
 	play_order: u32,
 }
 
-impl From<NavPoint> for EpubContent {
-	fn from(nav_point: NavPoint) -> EpubContent {
+impl From<PublicationTocEntry> for EpubContent {
+	fn from(entry: PublicationTocEntry) -> EpubContent {
 		EpubContent {
-			label: nav_point.label,
-			content: nav_point.content,
-			children: nav_point
-				.children
-				.into_iter()
-				.map(EpubContent::from)
-				.collect(),
-			play_order: nav_point.play_order.unwrap_or(0) as u32,
+			label: entry.label,
+			content: PathBuf::from(entry.href),
+			children: entry.children.into_iter().map(EpubContent::from).collect(),
+			play_order: entry.play_order,
 		}
 	}
 }
@@ -56,74 +57,58 @@ pub struct Epub {
 }
 
 impl Epub {
-	fn try_from_with_epub<R: Read + Seek>(
-		ident: media::MediaIdentSelect,
-		epub_file: EpubDoc<R>,
-	) -> Result<Self> {
-		// convert path buf to string, return error if any path fails to serialize
-		let resources_serialized = epub_file
+	/// Build a GraphQL `Epub` object from a format-agnostic [`PublicationOutline`].
+	pub fn from_outline(media_id: String, outline: PublicationOutline) -> Result<Self> {
+		let resources = outline
 			.resources
 			.into_iter()
-			.map(|(k, v)| {
-				Ok((
-					k,
-					(v.path.to_str().ok_or("Invalid path")?.to_string(), v.mime),
-				))
-			})
-			.collect::<Result<HashMap<String, (String, String)>>>()?;
+			.map(|res| (res.id, (res.package_path, res.media_type)))
+			.collect::<HashMap<String, (String, String)>>();
 
-		// serialize toc to string, return error if any path fails to serialize
-		let toc_serialized = epub_file
+		let toc = outline
 			.toc
 			.into_iter()
-			.map(|x| Ok(serde_json::to_string(&EpubContent::from(x))?))
+			.map(|entry| Ok(serde_json::to_string(&EpubContent::from(entry))?))
 			.collect::<Result<Vec<String>>>()?;
 
-		let spine = epub_file
+		let spine = outline
 			.spine
 			.into_iter()
-			.map(|x| SpineItem {
-				idref: x.idref,
-				id: x.id,
-				properties: x.properties,
-				linear: x.linear,
+			.map(|item| SpineItem {
+				idref: item.idref,
+				id: item.id,
+				properties: item.properties,
+				linear: item.linear,
 			})
 			.collect();
 
-		let metadata_map = epub_file.metadata.into_iter().fold(
-			HashMap::new(),
-			|mut map: HashMap<String, Vec<String>>, item| {
-				map.entry(item.property).or_default().push(item.value);
-				map
-			},
-		);
-
 		Ok(Self {
-			media_id: ident.id,
+			media_id,
 			spine,
-			resources: resources_serialized,
-			toc: toc_serialized,
-			metadata: metadata_map,
-			root_base: epub_file
-				.root_base
-				.to_str()
-				.ok_or("Invalid path")?
-				.to_string(),
-			root_file: epub_file
-				.root_file
-				.to_str()
-				.ok_or("Invalid path")?
-				.to_string(),
-			extra_css: epub_file.extra_css,
+			resources,
+			toc,
+			metadata: outline.root_info.raw_metadata,
+			root_base: outline.root_info.root_base,
+			root_file: outline.root_info.root_file,
+			extra_css: outline.root_info.extra_css,
 		})
 	}
 
-	pub fn try_from(ident: media::MediaIdentSelect) -> Result<Self> {
-		let epub_file = EpubDoc::new(ident.path.as_str()).map_err(|e| {
-			tracing::error!("Error parsing epub file: {:?}", e);
-			"Error parsing epub file"
-		})?;
-		Self::try_from_with_epub(ident, epub_file)
+	/// Offload loading a publication outline for `ident` onto the blocking pool.
+	pub async fn load_for_media(ident: media::MediaIdentSelect) -> Result<Self> {
+		let path = ident.path;
+		let outline = spawn_blocking(move || load_publication_outline(Path::new(&path)))
+			.await
+			.map_err(|e| {
+				tracing::error!(error = ?e, "Failed to join publication outline task");
+				"Error parsing publication"
+			})?
+			.map_err(|e| {
+				tracing::error!(error = ?e, "Error parsing publication");
+				"Error parsing publication"
+			})?;
+
+		Self::from_outline(ident.id, outline)
 	}
 }
 
@@ -182,96 +167,78 @@ impl Epub {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use epub::doc::ResourceItem;
 	use models::entity::media::MediaIdentSelect;
+	use stump_core::media::format::{
+		PublicationResource, PublicationRootInfo, PublicationSpineItem,
+	};
 
-	#[tokio::test]
-	async fn test_epub_try_from() {
-		let mut epub_doc = EpubDoc::mock().unwrap();
-		epub_doc.resources.insert(
-			"test.css".to_string(),
-			ResourceItem {
-				path: PathBuf::from("test.css"),
-				mime: "text/css".to_string(),
+	#[test]
+	fn test_epub_from_outline() {
+		let outline = PublicationOutline {
+			spine: vec![PublicationSpineItem {
+				spine_index: 0,
+				idref: "chap1".to_string(),
+				id: Some("item1".to_string()),
+				package_path: Some("test.html".to_string()),
+				media_type: "application/xhtml+xml".to_string(),
+				title: Some("test".to_string()),
+				linear: true,
 				properties: None,
+				position_weight: Some(128),
+				search_weight: None,
+			}],
+			resources: vec![PublicationResource {
+				id: "test.css".to_string(),
+				package_path: "test.css".to_string(),
+				media_type: "text/css".to_string(),
+				properties: None,
+				is_spine_item: false,
+			}],
+			toc: vec![PublicationTocEntry {
+				label: "test".to_string(),
+				href: "test.html".to_string(),
+				media_type: Some("application/xhtml+xml".to_string()),
+				play_order: 0,
+				children: vec![],
+			}],
+			root_info: PublicationRootInfo {
+				root_base: "/".to_string(),
+				root_file: "test.html".to_string(),
+				extra_css: vec!["extra.css".to_string()],
+				raw_metadata: HashMap::from([(
+					"title".to_string(),
+					vec!["Test Book".to_string()],
+				)]),
 			},
-		);
-		epub_doc.toc = vec![NavPoint {
-			label: "test".to_string(),
-			content: PathBuf::from("test.html"),
-			children: vec![],
-			play_order: Some(0),
-		}];
-		epub_doc.root_base = PathBuf::from("/");
-		epub_doc.root_file = PathBuf::from("test.html");
-		let epub = Epub::try_from_with_epub(
-			MediaIdentSelect {
-				id: "test".to_string(),
-				path: "test.epub".to_string(),
-			},
-			epub_doc,
-		)
-		.unwrap();
+		};
+
+		let epub = Epub::from_outline("test".to_string(), outline).unwrap();
 		assert_eq!(epub.media_id, "test");
+		assert_eq!(epub.spine.len(), 1);
+		assert_eq!(epub.spine[0].idref, "chap1");
 		assert_eq!(epub.resources.get("test.css").unwrap().0, "test.css");
 		assert_eq!(epub.resources.get("test.css").unwrap().1, "text/css");
 		assert_eq!(epub.toc.len(), 1);
-		assert_eq!(epub.toc[0], "{\"label\":\"test\",\"content\":\"test.html\",\"children\":[],\"play_order\":0}".to_string());
+		assert_eq!(
+			epub.toc[0],
+			"{\"label\":\"test\",\"content\":\"test.html\",\"children\":[],\"play_order\":0}"
+		);
 		assert_eq!(epub.root_base, "/");
 		assert_eq!(epub.root_file, "test.html");
+		assert_eq!(epub.extra_css, vec!["extra.css"]);
+		assert_eq!(
+			epub.metadata.get("title").unwrap(),
+			&vec!["Test Book".to_string()]
+		);
 	}
 
-	// Test for malformed epub file, non-utf8 path are os dependent so only run on linux or mac
-	// since windows uses utf-16 for paths
-	#[cfg(any(target_os = "linux", target_os = "macos"))]
 	#[tokio::test]
-	async fn test_epub_try_from_malformed() {
-		use std::ffi::OsString;
-		use std::os::unix::ffi::OsStringExt;
-		let malformed_path = PathBuf::from(OsString::from_vec(vec![255]));
-		let mut epub_doc = EpubDoc::mock().unwrap();
-		epub_doc.resources.insert(
-			"test.css".to_string(),
-			ResourceItem {
-				mime: "text/css".to_string(),
-				path: malformed_path.clone(),
-				properties: None,
-			},
-		);
-		let epub = Epub::try_from_with_epub(
-			MediaIdentSelect {
-				id: "test".to_string(),
-				path: "test.epub".to_string(),
-			},
-			epub_doc,
-		);
-		assert!(epub.is_err());
-		// try with toc
-		epub_doc = EpubDoc::mock().unwrap();
-		epub_doc.toc = vec![NavPoint {
-			label: "test".to_string(),
-			content: malformed_path.clone(),
-			children: vec![],
-			play_order: Some(0),
-		}];
-		let epub = Epub::try_from_with_epub(
-			MediaIdentSelect {
-				id: "test".to_string(),
-				path: "test.epub".to_string(),
-			},
-			epub_doc,
-		);
-		assert!(epub.is_err());
-		// try with base file
-		epub_doc = EpubDoc::mock().unwrap();
-		epub_doc.root_base = malformed_path.clone();
-		let epub = Epub::try_from_with_epub(
-			MediaIdentSelect {
-				id: "test".to_string(),
-				path: "test.epub".to_string(),
-			},
-			epub_doc,
-		);
-		assert!(epub.is_err());
+	async fn test_epub_load_for_media_rejects_missing_file() {
+		let result = Epub::load_for_media(MediaIdentSelect {
+			id: "missing".to_string(),
+			path: "/nonexistent/path/to/book.epub".to_string(),
+		})
+		.await;
+		assert!(result.is_err());
 	}
 }

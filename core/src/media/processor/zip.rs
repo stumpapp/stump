@@ -15,8 +15,8 @@ use crate::{
 	},
 	media::{
 		processor::{
-			AnalyzedPage, GeneratedFileHashes, MediaProcessor, MediaProcessorOptions,
-			ProcessedMediaFile, error::MediaProcessorError,
+			AnalyzedPage, GeneratedFileHashes, MediaProcessorOptions, ProcessedMediaFile,
+			error::MediaProcessorError,
 		},
 		utils::sort_file_names,
 	},
@@ -25,8 +25,11 @@ use crate::{
 
 pub struct ZipProcessor;
 
-impl MediaProcessor for ZipProcessor {
-	fn generate_stump_hash(&self, path: &Path) -> Result<String, MediaProcessorError> {
+impl ZipProcessor {
+	pub(crate) fn generate_stump_hash(
+		&self,
+		path: &Path,
+	) -> Result<String, MediaProcessorError> {
 		let zip_file = File::open(path)?;
 		let mut archive = ZipArchive::new(zip_file)?;
 
@@ -45,7 +48,7 @@ impl MediaProcessor for ZipProcessor {
 		Ok(hash::generate(path, sample_size)?)
 	}
 
-	fn generate_hashes(
+	pub(crate) fn generate_hashes(
 		&self,
 		path: &Path,
 		MediaProcessorOptions {
@@ -69,7 +72,7 @@ impl MediaProcessor for ZipProcessor {
 		})
 	}
 
-	fn process_metadata(
+	pub(crate) fn process_metadata(
 		&self,
 		path: &Path,
 		organization_mode: OrganizationMode,
@@ -117,7 +120,7 @@ impl MediaProcessor for ZipProcessor {
 		Ok(None)
 	}
 
-	fn process(
+	pub(crate) fn process(
 		&self,
 		path: &Path,
 		options: MediaProcessorOptions,
@@ -176,7 +179,7 @@ impl MediaProcessor for ZipProcessor {
 		})
 	}
 
-	fn get_page(
+	pub(crate) fn get_page(
 		&self,
 		path: &Path,
 		page: i32,
@@ -231,7 +234,7 @@ impl MediaProcessor for ZipProcessor {
 		Err(MediaProcessorError::PageNotFound)
 	}
 
-	fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
+	pub(crate) fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
 		let zip_file = File::open(path)?;
 
 		let mut archive = ZipArchive::new(&zip_file)?;
@@ -260,7 +263,7 @@ impl MediaProcessor for ZipProcessor {
 		Ok(pages)
 	}
 
-	fn get_page_content_types(
+	pub(crate) fn get_page_content_types(
 		&self,
 		path: &Path,
 		pages: Vec<i32>,
@@ -313,7 +316,7 @@ impl MediaProcessor for ZipProcessor {
 		Ok(content_types)
 	}
 
-	fn analyze_page(
+	pub(crate) fn analyze_page(
 		&self,
 		path: &Path,
 		page: i32,

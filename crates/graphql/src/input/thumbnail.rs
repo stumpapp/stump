@@ -1,4 +1,6 @@
 use async_graphql::{InputObject, Result};
+use models::shared::format::ThumbnailCapability;
+use stump_core::media::format::capabilities_for_extension;
 
 #[derive(Debug, Default, InputObject)]
 pub struct PageBasedThumbnailInput {
@@ -20,17 +22,22 @@ impl PageBasedThumbnailInput {
 		})
 	}
 
-	/// Validates the page for a book with this extension. Pages start at 1, and EPUB pages
-	/// after the cover are chapters, which can't be used as a thumbnail
+	/// Validates the page for a book with this extension based on format thumbnail capabilities.
 	pub fn page_for(&self, extension: &str) -> Result<i32> {
 		let page = self.page();
 		if page < 1 {
 			return Err("Invalid page".into());
 		}
-		if extension.eq_ignore_ascii_case("epub") && page > 1 {
-			return Err("Cannot set thumbnail from EPUB chapter".into());
+		match capabilities_for_extension(extension).thumbnail {
+			ThumbnailCapability::AnyPage => Ok(page),
+			ThumbnailCapability::CoverOnly if page == 1 => Ok(page),
+			ThumbnailCapability::CoverOnly => Err(
+				"Cannot set thumbnail from page other than cover for this format".into(),
+			),
+			ThumbnailCapability::UploadOnly => {
+				Err("This format only supports uploaded thumbnails".into())
+			},
 		}
-		Ok(page)
 	}
 }
 
@@ -62,5 +69,6 @@ mod tests {
 		assert_eq!(input(2, None).page_for("cbz").unwrap(), 2);
 		assert!(input(0, None).page_for("cbz").is_err());
 		assert!(input(-1, Some(true)).page_for("cbz").is_err());
+		assert!(input(1, None).page_for("unknown").is_err());
 	}
 }

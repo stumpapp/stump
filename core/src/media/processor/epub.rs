@@ -19,8 +19,8 @@ use crate::{
 		hash::{self, generate_koreader_hash},
 	},
 	media::processor::{
-		AnalyzedPage, GeneratedFileHashes, MediaProcessor, MediaProcessorOptions,
-		ProcessedMediaFile, error::MediaProcessorError,
+		GeneratedFileHashes, MediaProcessorOptions, ProcessedMediaFile,
+		error::MediaProcessorError,
 	},
 	metadata::ProcessedMediaMetadata,
 };
@@ -28,8 +28,11 @@ use crate::{
 /// A file processor for EPUB files
 pub struct EpubProcessor;
 
-impl MediaProcessor for EpubProcessor {
-	fn generate_stump_hash(&self, path: &Path) -> Result<String, MediaProcessorError> {
+impl EpubProcessor {
+	pub(crate) fn generate_stump_hash(
+		&self,
+		path: &Path,
+	) -> Result<String, MediaProcessorError> {
 		let mut epub_file = EpubDoc::new(path)?;
 
 		let mut sample_size = 0;
@@ -57,7 +60,7 @@ impl MediaProcessor for EpubProcessor {
 		Ok(hash::generate(path, sample_size)?)
 	}
 
-	fn generate_hashes(
+	pub(crate) fn generate_hashes(
 		&self,
 		path: &Path,
 		MediaProcessorOptions {
@@ -79,7 +82,7 @@ impl MediaProcessor for EpubProcessor {
 		})
 	}
 
-	fn process_metadata(
+	pub(crate) fn process_metadata(
 		&self,
 		path: &Path,
 		organization_mode: OrganizationMode,
@@ -128,7 +131,7 @@ impl MediaProcessor for EpubProcessor {
 		Ok(Some(embedded_metadata))
 	}
 
-	fn process(
+	pub(crate) fn process(
 		&self,
 		path: &Path,
 		options: MediaProcessorOptions,
@@ -155,7 +158,8 @@ impl MediaProcessor for EpubProcessor {
 		})
 	}
 
-	fn get_page(
+	#[cfg(test)]
+	pub(crate) fn get_page(
 		&self,
 		path: &Path,
 		page: i32,
@@ -168,12 +172,8 @@ impl MediaProcessor for EpubProcessor {
 		}
 	}
 
-	fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
-		let mut epub_file = EpubDoc::new(path)?;
-		compute_synthetic_page_count(&mut epub_file)
-	}
-
-	fn get_page_content_types(
+	#[cfg(test)]
+	pub(crate) fn get_page_content_types(
 		&self,
 		path: &Path,
 		pages: Vec<i32>,
@@ -212,16 +212,6 @@ impl MediaProcessor for EpubProcessor {
 		}
 
 		Ok(content_types)
-	}
-
-	fn analyze_page(
-		&self,
-		_path: &Path,
-		_page: i32,
-	) -> Result<AnalyzedPage, MediaProcessorError> {
-		Err(MediaProcessorError::UnsupportedFile(
-			"Epub page analysis is not supported".to_string(),
-		))
 	}
 }
 

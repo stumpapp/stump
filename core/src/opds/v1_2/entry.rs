@@ -2,17 +2,19 @@
 //! as specified at https://specs.opds.io/opds-1.2#5-opds-catalog-entry-documents
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::vec;
 
 use chrono::{self, DateTime, FixedOffset};
 use models::entity::{library, series};
+use models::shared::format::ThumbnailCapability;
 use urlencoding::encode;
 use xml::{EventWriter, writer::XmlEvent};
 
 use crate::config::StumpConfig;
 use crate::error::CoreResult;
 use crate::fs_utils::{ContentType, FileParts, PathUtils};
+use crate::media::format::capabilities_for_extension;
 use crate::media::processor::get_content_types_for_pages;
 use crate::opds::v1_2::link::OpdsStreamLink;
 use crate::opds::v2_0::entity::OPDSPublicationEntity;
@@ -205,93 +207,147 @@ impl IntoOPDSEntry for OPDSEntryBuilder<OPDSPublicationEntity> {
 		let FileParts { file_name, .. } = path_buf.file_parts();
 		let file_name_encoded = encode(&file_name);
 
-		let (current_page, last_read_at) =
-			self.data.reading_session.map_or((None, None), |session| {
-				(session.end_page, session.updated_at)
-			});
-
-		let target_pages = if let Some(page) = current_page {
-			vec![1, page]
-		} else {
-			vec![1]
-		};
-
-		let page_content_types = get_content_types_for_pages(
-			&self.data.media.path,
-			target_pages,
-			// this debug() should be fine, config is required only for general processor
-			// interfaces but shouldn't be needed for this one
-			&StumpConfig::debug(),
+		let caps = capabilities_for_extension(&self.data.media.extension);
+		let entry_file_acquisition_link_type = OpdsLinkType::from_extension(
+			&self.data.media.extension,
 		)
-		.await
-		.unwrap_or_else(|error| {
-			tracing::error!(error = ?error, "Failed to get content types for pages");
-			HashMap::default()
+		.unwrap_or_else(|| {
+			tracing::error!(
+				?self.data.media.extension,
+				"Failed to convert file extension to OPDS link type"
+			);
+			OpdsLinkType::OctetStream
 		});
-		tracing::trace!(?page_content_types, "Got page content types");
 
-		let thumbnail_link_type = page_content_types
-			.get(&1)
-			.unwrap_or_else(|| {
-				tracing::error!("Failed to get content type for thumbnail");
-				&ContentType::JPEG
-			})
-			.to_owned();
+		let (links, stream_link) = if caps.supports_opds_pse {
+			let (current_page, last_read_at) =
+				self.data.reading_session.map_or((None, None), |session| {
+					(session.end_page, session.updated_at)
+				});
 
-		let current_page_link_type = match current_page {
-			Some(page) if page < self.data.media.pages => page_content_types
-				.get(&page)
+			let target_pages = if let Some(page) = current_page {
+				vec![1, page]
+			} else {
+				vec![1]
+			};
+
+			let page_content_types = get_content_types_for_pages(
+				&self.data.media.path,
+				target_pages,
+				// this debug() should be fine, config is required only for general processor
+				// interfaces but shouldn't be needed for this one
+				&StumpConfig::debug(),
+			)
+			.await
+			.unwrap_or_else(|error| {
+				tracing::error!(error = ?error, "Failed to get content types for pages");
+				HashMap::default()
+			});
+			tracing::trace!(?page_content_types, "Got page content types");
+
+			let thumbnail_link_type = page_content_types
+				.get(&1)
 				.unwrap_or_else(|| {
-					tracing::error!("Failed to get content type for current page");
+					tracing::error!("Failed to get content type for thumbnail");
 					&ContentType::JPEG
 				})
-				.to_owned(),
-			Some(page) => {
-				tracing::warn!(current_page=?page, book_pages=?self.data.media.pages, "Current page is out of bounds!");
-				thumbnail_link_type
-			},
-			_ => thumbnail_link_type,
-		};
+				.to_owned();
 
-		let thumbnail_opds_link_type = OpdsLinkType::try_from(thumbnail_link_type)
-		.unwrap_or_else(|error| {
-			tracing::error!(error = ?error, ?thumbnail_link_type, "Failed to convert thumbnail content type to OPDS link type");
-			OpdsLinkType::ImageJpeg
-		});
+			let current_page_link_type = match current_page {
+				Some(page) if page < self.data.media.pages => page_content_types
+					.get(&page)
+					.unwrap_or_else(|| {
+						tracing::error!("Failed to get content type for current page");
+						&ContentType::JPEG
+					})
+					.to_owned(),
+				Some(page) => {
+					tracing::warn!(
+						current_page = ?page,
+						book_pages = ?self.data.media.pages,
+						"Current page is out of bounds!"
+					);
+					thumbnail_link_type
+				},
+				_ => thumbnail_link_type,
+			};
 
-		let entry_file_acquisition_link_type =
-			OpdsLinkType::from_extension(&self.data.media.extension).unwrap_or_else(|| {
-				tracing::error!(?self.data.media.extension, "Failed to convert file extension to OPDS link type");
-				OpdsLinkType::Zip
-			});
+			let thumbnail_opds_link_type = OpdsLinkType::try_from(thumbnail_link_type)
+				.unwrap_or_else(|error| {
+					tracing::error!(
+						error = ?error,
+						?thumbnail_link_type,
+						"Failed to convert thumbnail content type to OPDS link type"
+					);
+					OpdsLinkType::ImageJpeg
+				});
 
-		let links = vec![
-			OpdsLink::new(
-				thumbnail_opds_link_type,
-				OpdsLinkRel::Thumbnail,
-				format!("{base_url}/thumbnail"),
-			),
-			OpdsLink::new(
-				thumbnail_opds_link_type,
-				OpdsLinkRel::Image,
-				format!("{base_url}/pages/0?zero_based=true"),
-			),
-			OpdsLink::new(
+			let links = vec![
+				OpdsLink::new(
+					thumbnail_opds_link_type,
+					OpdsLinkRel::Thumbnail,
+					format!("{base_url}/thumbnail"),
+				),
+				OpdsLink::new(
+					thumbnail_opds_link_type,
+					OpdsLinkRel::Image,
+					format!("{base_url}/pages/0?zero_based=true"),
+				),
+				OpdsLink::new(
+					entry_file_acquisition_link_type,
+					OpdsLinkRel::Acquisition,
+					format!("{base_url}/file/{file_name_encoded}"),
+				),
+			];
+
+			let stream_link = OpdsStreamLink::new(
+				self.data.media.id.clone(),
+				self.data.media.pages.to_string(),
+				current_page_link_type.to_string(),
+				current_page.map(|page| page.to_string()),
+				last_read_at.map(|date| date.to_string()),
+				self.api_key.clone(),
+			)
+			.with_base_path(&self.base_path);
+
+			(links, Some(stream_link))
+		} else {
+			let mut links = Vec::with_capacity(2);
+			let thumb_content_type =
+				if let Some(ref thumb_path) = self.data.media.thumbnail_path {
+					Some(ContentType::from_path(Path::new(thumb_path)))
+				} else if caps.thumbnail != ThumbnailCapability::UploadOnly {
+					get_content_types_for_pages(
+						&self.data.media.path,
+						vec![1],
+						&StumpConfig::debug(),
+					)
+					.await
+					.ok()
+					.and_then(|map| map.get(&1).copied())
+					.or(Some(ContentType::JPEG))
+				} else {
+					None
+				};
+
+			if let Some(ct) = thumb_content_type {
+				let opds_type =
+					OpdsLinkType::try_from(ct).unwrap_or(OpdsLinkType::ImageJpeg);
+				links.push(OpdsLink::new(
+					opds_type,
+					OpdsLinkRel::Thumbnail,
+					format!("{base_url}/thumbnail"),
+				));
+			}
+
+			links.push(OpdsLink::new(
 				entry_file_acquisition_link_type,
 				OpdsLinkRel::Acquisition,
 				format!("{base_url}/file/{file_name_encoded}"),
-			),
-		];
+			));
 
-		let stream_link = OpdsStreamLink::new(
-			self.data.media.id.clone(),
-			self.data.media.pages.to_string(),
-			current_page_link_type.to_string(),
-			current_page.map(|page| page.to_string()),
-			last_read_at.map(|date| date.to_string()),
-			self.api_key.clone(),
-		)
-		.with_base_path(&self.base_path);
+			(links, None)
+		};
 
 		let mib = self.data.media.size as f64 / (1024.0 * 1024.0);
 
@@ -330,7 +386,7 @@ impl IntoOPDSEntry for OPDSEntryBuilder<OPDSPublicationEntity> {
 			content,
 			links,
 			authors,
-			stream_link: Some(stream_link),
+			stream_link,
 		}
 	}
 }

@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use axum::{
 	Extension, Json, Router,
 	extract::{Path, Query, State},
@@ -15,11 +13,14 @@ use models::{
 };
 use sea_orm::prelude::*;
 use serde::Deserialize;
+use std::path::Path as FsPath;
+
+use axum::http::HeaderValue;
 use stump_core::{
-	media::processor::epub::get_resource_by_path,
+	media::format::{PublicationResourceData, open_publication},
 	readium::{
 		ReadiumManifestGenerator,
-		search::{EPUB_SEARCH_DEFAULT_LIMIT, EpubSearchOptions, search_epub},
+		search::{EPUB_SEARCH_DEFAULT_LIMIT, EpubSearchOptions, search_publication},
 	},
 };
 use tokio::task::spawn_blocking;
@@ -29,7 +30,6 @@ use crate::{
 	config::state::AppState,
 	errors::{APIError, APIResult},
 	middleware::{HostExtractor, auth::auth_middleware, host::HostDetails},
-	utils::http::BufferResponse,
 };
 
 /// EPUB package streaming routes.
@@ -100,6 +100,50 @@ impl IntoResponse for WebPubPositionsResponse {
 	}
 }
 
+struct PublicationResourceResponse(PublicationResourceData);
+
+impl IntoResponse for PublicationResourceResponse {
+	fn into_response(self) -> Response {
+		let mut response = self.0.bytes.into_response();
+		let content_type =
+			HeaderValue::from_str(&self.0.media_type).unwrap_or_else(|err| {
+				tracing::warn!(
+					?err,
+					media_type = %self.0.media_type,
+					"Invalid publication resource MIME type; falling back to octet-stream"
+				);
+				HeaderValue::from_static("application/octet-stream")
+			});
+		response
+			.headers_mut()
+			.insert(header::CONTENT_TYPE, content_type);
+		response.headers_mut().insert(
+			header::X_CONTENT_TYPE_OPTIONS,
+			HeaderValue::from_static("nosniff"),
+		);
+		response
+	}
+}
+
+fn normalize_request_resource_path(raw: &str) -> APIResult<String> {
+	let raw = raw.split_once('#').map(|(p, _)| p).unwrap_or(raw);
+	let raw = raw.trim_start_matches('/');
+	let mut segments = Vec::new();
+	for segment in raw.split('/') {
+		if segment.is_empty() || segment == "." {
+			continue;
+		}
+		if segment == ".." {
+			return Err(APIError::NotFound("Resource not found".to_string()));
+		}
+		segments.push(segment);
+	}
+	if segments.is_empty() {
+		return Err(APIError::NotFound("Resource not found".to_string()));
+	}
+	Ok(segments.join("/"))
+}
+
 /// Get the Readium Web Publication Manifest for an epub file
 ///
 /// See: https://readium.org/webpub-manifest/
@@ -113,8 +157,14 @@ async fn get_epub_manifest(
 	let ebook = find_ebook_for_user(ctx.conn.as_ref(), &user, &id).await?;
 
 	let base_url = epub_service_base_url(&host_details, &id);
-	let generator = ReadiumManifestGenerator::new(&ebook.path, base_url);
-	let manifest = generator.generate_manifest()?;
+	let path = ebook.path.clone();
+	let manifest = spawn_blocking(move || {
+		let mut publication = open_publication(FsPath::new(&path))?;
+		ReadiumManifestGenerator::new(&path, base_url)
+			.generate_manifest_from(publication.as_mut())
+	})
+	.await
+	.map_err(|e| APIError::InternalServerError(e.to_string()))??;
 
 	Ok(WebPubManifestResponse(manifest))
 }
@@ -132,12 +182,14 @@ async fn get_epub_positions(
 	let ebook = find_ebook_for_user(ctx.conn.as_ref(), &user, &id).await?;
 
 	let base_url = epub_service_base_url(&host_details, &id);
-	let generator = ReadiumManifestGenerator::new(&ebook.path, base_url);
-	// TODO: consider making generator be async, not the place in this feature branch
-	// to eval really
-	let positions = spawn_blocking(move || generator.generate_positions())
-		.await
-		.map_err(|e| APIError::InternalServerError(e.to_string()))??;
+	let path = ebook.path.clone();
+	let positions = spawn_blocking(move || {
+		let mut publication = open_publication(FsPath::new(&path))?;
+		ReadiumManifestGenerator::new(&path, base_url)
+			.generate_positions_from(publication.as_mut())
+	})
+	.await
+	.map_err(|e| APIError::InternalServerError(e.to_string()))??;
 
 	Ok(WebPubPositionsResponse(positions))
 }
@@ -186,10 +238,11 @@ async fn get_epub_search(
 	// Dropping the request future cancels the token so the blocking scan can stop.
 	let _guard = cancel.drop_guard();
 
-	let response =
-		spawn_blocking(move || search_epub(&path, &base_url, options, &cancel_for_task))
-			.await
-			.map_err(|e| APIError::InternalServerError(e.to_string()))??;
+	let response = spawn_blocking(move || {
+		search_publication(&path, &base_url, options, &cancel_for_task)
+	})
+	.await
+	.map_err(|e| APIError::InternalServerError(e.to_string()))??;
 
 	Ok(Json(response))
 }
@@ -202,29 +255,51 @@ async fn get_epub_resource(
 	Path((id, path)): Path<(String, String)>,
 	State(ctx): State<AppState>,
 	Extension(req): Extension<AuthContext>,
-) -> APIResult<BufferResponse> {
+) -> APIResult<PublicationResourceResponse> {
 	let AuthContext { user, .. } = req;
 	let ebook = find_ebook_for_user(ctx.conn.as_ref(), &user, &id).await?;
 
-	// Drop leading slash / fragments if a client accidentally includes them.
-	let path = path.trim_start_matches('/');
-	let path = path.split_once('#').map(|(p, _)| p).unwrap_or(path);
-	let path_buf = PathBuf::from(path);
+	let normalized = normalize_request_resource_path(&path)?;
+	let book_path = ebook.path.clone();
+	let resource = spawn_blocking(move || {
+		let mut publication = open_publication(FsPath::new(&book_path))?;
+		publication.read_resource(&normalized)
+	})
+	.await
+	.map_err(|e| APIError::InternalServerError(e.to_string()))??;
 
-	if let Some(parent) = path_buf.parent() {
-		if let Some(file_name) = path_buf.file_name() {
-			let root = parent.to_string_lossy().to_string();
-			let resource = PathBuf::from(file_name);
-			let root_str = if root.is_empty() { "" } else { root.as_str() };
+	Ok(PublicationResourceResponse(resource))
+}
 
-			return Ok(get_resource_by_path(
-				std::path::Path::new(&ebook.path),
-				root_str,
-				resource,
-			)?
-			.into());
-		}
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn test_normalize_request_resource_path() {
+		assert_eq!(
+			normalize_request_resource_path("/OEBPS/Images/cover.jpg#fragment").unwrap(),
+			"OEBPS/Images/cover.jpg"
+		);
+		assert_eq!(
+			normalize_request_resource_path("./Text//chapter1.xhtml").unwrap(),
+			"Text/chapter1.xhtml"
+		);
+		assert!(matches!(
+			normalize_request_resource_path(""),
+			Err(APIError::NotFound(_))
+		));
+		assert!(matches!(
+			normalize_request_resource_path("/#frag"),
+			Err(APIError::NotFound(_))
+		));
+		assert!(matches!(
+			normalize_request_resource_path("../secret"),
+			Err(APIError::NotFound(_))
+		));
+		assert!(matches!(
+			normalize_request_resource_path("OEBPS/../../etc/passwd"),
+			Err(APIError::NotFound(_))
+		));
 	}
-
-	Ok(get_resource_by_path(std::path::Path::new(&ebook.path), "", path_buf)?.into())
 }

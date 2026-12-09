@@ -1,6 +1,6 @@
 use async_graphql::{Context, Object, Result, SimpleObject};
-use models::shared::enums::UserPermission;
-use stump_core::config::StumpConfig;
+use models::shared::{enums::UserPermission, format::SupportedFormat};
+use stump_core::{config::StumpConfig, media::format::supported_formats};
 
 use crate::{data::CoreContext, guard::PermissionGuard};
 
@@ -29,5 +29,10 @@ impl ConfigQuery {
 			enabled: config.enable_upload,
 			max_file_upload_size: config.max_file_upload_size,
 		})
+	}
+
+	/// Registered media formats and their capability metadata
+	async fn supported_formats(&self) -> Vec<SupportedFormat> {
+		supported_formats()
 	}
 }

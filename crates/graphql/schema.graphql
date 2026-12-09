@@ -904,6 +904,28 @@ input FitWithinResizeInput {
 	height: Int!
 }
 
+"Declarative capability flags describing how Stump and its clients should handle a format."
+type FormatCapabilities {
+	"Default reader engine used when opening the media (`None` for unsupported formats)."
+	defaultReader: ReaderEngine
+	"Whether a native document viewer mode is also available (e.g., browser native PDF)."
+	supportsNativeViewer: Boolean!
+	"Reading progress persistence model."
+	progressModel: ProgressModel!
+	"Thumbnail selection and generation rules."
+	thumbnail: ThumbnailCapability!
+	"Whether background page-dimension analysis applies to this format."
+	supportsPageAnalysis: Boolean!
+	"Whether the format exposes Readium manifest/positions/resource endpoints."
+	supportsReadium: Boolean!
+	"Whether bounded whole-book text search is supported."
+	supportsSearch: Boolean!
+	"Whether OPDS v1.2 Page Streaming Extension (PSE) links should be emitted."
+	supportsOpdsPse: Boolean!
+	"Whether this format participates in Kobo library sync."
+	supportsKoboSync: Boolean!
+}
+
 """
 A node in the global reading timeline, which is more of a flat list of sessions with their
 corresponding events instead of being grouped by readthroughs
@@ -1391,7 +1413,9 @@ type Media {
 	"The timestamp of when the media was **soft** deleted. This will act like a trash bin."
 	deletedAt: DateTime
 	metadata: MediaMetadata
-	"If the media is an epub, this will return the parsed epub data from the file"
+	"Capability flags describing supported reader engines, progress, thumbnails, and features"
+	capabilities: FormatCapabilities!
+	"If the media supports Readium publications, return the parsed publication outline"
 	ebook: Epub
 	"Whether the media is marked as a favorite by the current user"
 	isFavorite: Boolean!
@@ -2586,6 +2610,14 @@ type PlaceholderGenerationOutput {
 	generatedMetadata: Int!
 }
 
+"How reading progress is tracked and persisted for a media format."
+enum ProgressModel {
+	"Discrete 1-based page numbers (`MediaProgressInput::Paged`)."
+	PAGED
+	"Continuous locator/progression coordinates (`MediaProgressInput::Epub`)."
+	LOCATOR
+}
+
 type ProviderCredentialVerification {
 	responseStatus: Int!
 	isValid: Boolean!
@@ -2719,6 +2751,8 @@ type Query {
 	logfileInfo: LogFileInfo!
 	stumpConfig: StumpConfig!
 	uploadConfig: UploadConfig!
+	"Registered media formats and their capability metadata"
+	supportedFormats: [SupportedFormat!]!
 	metadataProviderConfigs: [MetadataProviderConfigModel!]!
 	metadataProviderConfigById(id: Int!): MetadataProviderConfigModel
 	metadataFetchRecord(id: MetadataFetchRecordId!): MetadataFetchRecord
@@ -2748,6 +2782,16 @@ type Query {
 	readingListById(id: ID!): ReadingList!
 	"List the custom emojis available on this server"
 	customEmojis: [CustomEmoji!]!
+}
+
+"The reader engine family used to present a media format in client UIs."
+enum ReaderEngine {
+	"Page-by-page rasterized image reader (CBZ, CBR, PDF image stream)."
+	IMAGE_PAGED
+	"Reflowable document reader powered by Readium Web Publications (EPUB, etc.)."
+	REFLOWABLE
+	"Native document viewer provided by the host platform/browser (e.g., native PDF)."
+	NATIVE_DOCUMENT
 }
 
 type ReadingDeviceModel {
@@ -3623,6 +3667,22 @@ enum SupportedFont {
 	OPEN_DYSLEXIC
 }
 
+"Public descriptor of a media format registered in Stump."
+type SupportedFormat {
+	"Stable machine identifier (e.g., `\"epub\"`, `\"pdf\"`, `\"zip\"`, `\"rar\"`)."
+	id: String!
+	"Human-friendly display label."
+	displayName: String!
+	"Recognized lowercase filename suffixes without leading dots."
+	extensions: [String!]!
+	"Canonical MIME type associated with the format."
+	mimeType: String!
+	"Accepted MIME types inferred from file magic bytes during uploads."
+	uploadAcceptMimes: [String!]!
+	"Capabilities exposed by this format."
+	capabilities: FormatCapabilities!
+}
+
 "Supported image formats for processing images throughout Stump"
 enum SupportedImageFormat {
 	WEBP
@@ -3661,6 +3721,16 @@ type TelegramConfig {
 input TelegramConfigInput {
 	token: String!
 	chatId: String!
+}
+
+"How thumbnails may be selected or generated for a media format."
+enum ThumbnailCapability {
+	"Any page index can be chosen or rendered as a thumbnail."
+	ANY_PAGE
+	"Only the format's embedded cover (page 1) can be used for generated thumbnails."
+	COVER_ONLY
+	"Only user-uploaded custom thumbnails are supported."
+	UPLOAD_ONLY
 }
 
 type ThumbnailGenerationOutput {

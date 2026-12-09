@@ -29,7 +29,7 @@ use crate::{
 		},
 	},
 	job::{JobContext, JobExecuteLog, JobTaskOutput},
-	media::processor::get_page,
+	media::processor::{extract_cover, get_page},
 };
 
 /// An error enum for thumbnail generation errors
@@ -227,10 +227,15 @@ pub async fn generate_thumbnail_from_book(
 	core_config: &StumpConfig,
 	image_options: ImageProcessorOptions,
 ) -> Result<(Vec<u8>, PathBuf, Option<ImageMetadata>), ThumbnailGenerateError> {
-	let page = image_options.page.unwrap_or(1);
-	let (_, page_data) = get_page(book_path, page, core_config)
-		.await
-		.map_err(|e| ThumbnailGenerateError::ImagePullFailed(e.to_string()))?;
+	let (_, page_data) = match image_options.page {
+		Some(page) => get_page(book_path, page, core_config)
+			.await
+			.map_err(|e| ThumbnailGenerateError::ImagePullFailed(e.to_string()))?,
+		None => extract_cover(book_path, core_config)
+			.await
+			.map_err(|e| ThumbnailGenerateError::ImagePullFailed(e.to_string()))?
+			.ok_or(ThumbnailGenerateError::NothingToGenerate)?,
+	};
 
 	let file_name_owned = file_name.to_owned();
 	let core_config_clone = core_config.clone();

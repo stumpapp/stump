@@ -11,8 +11,8 @@ use models::{
 	},
 	shared::ordering::OrderDirection,
 };
-use sea_orm::{QueryOrder, QuerySelect, prelude::*};
-use stump_core::readium::ReadiumManifestGenerator;
+use sea_orm::{Condition, QueryOrder, QuerySelect, prelude::*};
+use stump_core::{media::format::readium_extensions, readium::ReadiumManifestGenerator};
 use tokio::task::spawn_blocking;
 
 use crate::{
@@ -142,17 +142,22 @@ impl ReadingSession {
 	async fn chapters_read(&self, ctx: &Context<'_>) -> Result<Vec<String>> {
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
+		let mut ext_condition = Condition::any();
+		for ext in readium_extensions() {
+			ext_condition = ext_condition.add(media::Column::Extension.like(ext));
+		}
+
 		let selection = media::Entity::find_by_id(self.model.media_id.clone())
 			.select_only()
 			.columns(MediaIdentSelect::columns())
-			.filter(media::Column::Extension.like("epub"))
+			.filter(ext_condition)
 			.into_model::<MediaIdentSelect>()
 			.one(conn)
 			.await?;
 		let Some(book) = selection else {
 			tracing::debug!(
 				?self.model.media_id,
-				"book is not an epub so skipping chapters_read computation"
+				"book is not a Readium publication so skipping chapters_read computation"
 			);
 			return Ok(vec![]);
 		};

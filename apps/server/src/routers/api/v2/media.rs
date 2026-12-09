@@ -17,7 +17,7 @@ use stump_core::{
 	config::StumpConfig,
 	fs_utils::ContentType,
 	image::thumbnail::{get_saved_thumbnail, get_thumbnail},
-	media::processor::get_page,
+	media::processor::{extract_cover, get_page},
 };
 
 use crate::{
@@ -76,7 +76,9 @@ pub(crate) async fn get_media_thumbnail(
 	if let Some((content_type, bytes)) = generated_thumb {
 		Ok((content_type, bytes))
 	} else {
-		Ok(get_page(&book.path, 1, &adjusted_config).await?)
+		extract_cover(&book.path, &adjusted_config)
+			.await?
+			.ok_or_else(|| APIError::NotFound("No cover available".to_string()))
 	}
 }
 

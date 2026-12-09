@@ -21,8 +21,8 @@ use crate::{
 	},
 	image::into_image_format,
 	media::processor::{
-		AnalyzedPage, GeneratedFileHashes, MediaProcessor, MediaProcessorOptions,
-		ProcessedMediaFile, error::MediaProcessorError,
+		AnalyzedPage, GeneratedFileHashes, MediaProcessorOptions, ProcessedMediaFile,
+		error::MediaProcessorError,
 	},
 	metadata::ProcessedMediaMetadata,
 };
@@ -41,10 +41,11 @@ impl PdfProcessor {
 	pub fn new(config: StumpConfig) -> Self {
 		Self { config }
 	}
-}
 
-impl MediaProcessor for PdfProcessor {
-	fn generate_stump_hash(&self, path: &Path) -> Result<String, MediaProcessorError> {
+	pub(crate) fn generate_stump_hash(
+		&self,
+		path: &Path,
+	) -> Result<String, MediaProcessorError> {
 		let size = std::fs::metadata(path)?.len();
 		if size < 10 {
 			return Err(MediaProcessorError::FileTooSmall);
@@ -52,7 +53,7 @@ impl MediaProcessor for PdfProcessor {
 		Ok(hash::generate(path, size / 10)?)
 	}
 
-	fn generate_hashes(
+	pub(crate) fn generate_hashes(
 		&self,
 		path: &Path,
 		MediaProcessorOptions {
@@ -74,7 +75,7 @@ impl MediaProcessor for PdfProcessor {
 		})
 	}
 
-	fn process_metadata(
+	pub(crate) fn process_metadata(
 		&self,
 		path: &Path,
 		_organization_mode: OrganizationMode,
@@ -82,7 +83,7 @@ impl MediaProcessor for PdfProcessor {
 		process_metadata_internal(path, &self.config.pdfium_path)
 	}
 
-	fn process(
+	pub(crate) fn process(
 		&self,
 		path: &Path,
 		options: MediaProcessorOptions,
@@ -115,7 +116,7 @@ impl MediaProcessor for PdfProcessor {
 		})
 	}
 
-	fn get_page(
+	pub(crate) fn get_page(
 		&self,
 		path: &Path,
 		page: i32,
@@ -123,11 +124,11 @@ impl MediaProcessor for PdfProcessor {
 		render_page_with_quality(path, page, &self.config, false)
 	}
 
-	fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
+	pub(crate) fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
 		pdf_page_count(path, &self.config.pdfium_path)
 	}
 
-	fn get_page_content_types(
+	pub(crate) fn get_page_content_types(
 		&self,
 		_: &Path,
 		pages: Vec<i32>,
@@ -136,7 +137,7 @@ impl MediaProcessor for PdfProcessor {
 		Ok(pages.into_iter().map(|page| (page, content_type)).collect())
 	}
 
-	fn analyze_page(
+	pub(crate) fn analyze_page(
 		&self,
 		path: &Path,
 		page: i32,

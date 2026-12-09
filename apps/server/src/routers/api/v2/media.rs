@@ -68,15 +68,10 @@ pub(crate) async fn get_media_thumbnail(
 	let generated_thumb =
 		get_thumbnail(config.thumbnails_directory(), &book.id, image_format).await?;
 
-	let adjusted_config = StumpConfig {
-		pdf_prerender_range: 0, // Disable PDF prerendering for thumbnails since we only need the first page
-		..config.clone()
-	};
-
 	if let Some((content_type, bytes)) = generated_thumb {
 		Ok((content_type, bytes))
 	} else {
-		extract_cover(&book.path, &adjusted_config)
+		extract_cover(&book.path, config)
 			.await?
 			.ok_or_else(|| APIError::NotFound("No cover available".to_string()))
 	}

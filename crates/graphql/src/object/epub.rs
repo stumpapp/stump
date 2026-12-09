@@ -184,8 +184,6 @@ mod tests {
 				title: Some("test".to_string()),
 				linear: true,
 				properties: None,
-				position_weight: Some(128),
-				search_weight: None,
 			}],
 			resources: vec![PublicationResource {
 				id: "test.css".to_string(),

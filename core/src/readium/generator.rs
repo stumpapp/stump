@@ -42,20 +42,20 @@ impl ReadiumManifestGenerator {
 	/// Generate the Readium Web Publication Manifest by opening the file via the format registry.
 	pub fn generate_manifest(&self) -> Result<RWPManifest, ReadiumError> {
 		let mut publication = open_publication(Path::new(&self.path))?;
-		self.generate_manifest_from(publication.as_mut())
+		Self::generate_manifest_from(&self.base_url, publication.as_mut())
 	}
 
 	/// Generate a Readium Web Publication Manifest from an already-opened [`OpenPublication`].
 	pub fn generate_manifest_from(
-		&self,
+		base_url: &str,
 		publication: &mut dyn OpenPublication,
 	) -> Result<RWPManifest, ReadiumError> {
-		let metadata = self.build_metadata(publication)?;
-		let links = self.generate_links()?;
+		let metadata = Self::build_metadata(publication)?;
+		let links = Self::generate_links(base_url)?;
 		let spine = publication.spine()?;
-		let reading_order = self.generate_reading_order(&spine)?;
-		let resources = self.generate_resources(publication)?;
-		let toc = self.generate_toc(publication)?;
+		let reading_order = Self::generate_reading_order(base_url, &spine)?;
+		let resources = Self::generate_resources(base_url, publication)?;
+		let toc = Self::generate_toc(base_url, publication)?;
 
 		RWPManifestBuilder::default()
 			.metadata(metadata)
@@ -70,31 +70,35 @@ impl ReadiumManifestGenerator {
 	/// Generate the Readium positions list by opening the file via the format registry.
 	pub fn generate_positions(&self) -> Result<RWPMPositions, ReadiumError> {
 		let mut publication = open_publication(Path::new(&self.path))?;
-		self.generate_positions_from(publication.as_mut())
+		Self::generate_positions_from(&self.base_url, publication.as_mut())
 	}
 
 	/// Generate a Readium positions list from an already-opened [`OpenPublication`].
 	pub fn generate_positions_from(
-		&self,
+		base_url: &str,
 		publication: &mut dyn OpenPublication,
 	) -> Result<RWPMPositions, ReadiumError> {
 		let spine = publication.spine()?;
-		let linear_items: Vec<_> = spine
+		let linear_items: Vec<(PublicationSpineItem, Option<usize>)> = spine
 			.into_iter()
 			.filter(|item| item.linear && item.package_path.is_some())
+			.map(|item| {
+				let weight = publication.position_weight(item.spine_index);
+				(item, weight)
+			})
 			.collect();
 
 		let total_weight: usize = linear_items
 			.iter()
-			.map(|item| item.position_weight.unwrap_or(PAGE_LENGTH))
+			.map(|(_, weight)| weight.unwrap_or(PAGE_LENGTH))
 			.sum();
 		let effective_page_length = PAGE_LENGTH.max(total_weight.div_ceil(MAX_POSITIONS));
 
 		let spine_items: Vec<SpineItemMetadata> = linear_items
 			.into_iter()
-			.filter_map(|item| {
+			.filter_map(|(item, position_weight)| {
 				let package_path = item.package_path?;
-				let weight = item.position_weight.unwrap_or(effective_page_length);
+				let weight = position_weight.unwrap_or(effective_page_length);
 				let position_count = weight.div_ceil(effective_page_length).max(1);
 				Some(SpineItemMetadata {
 					package_path,
@@ -114,7 +118,7 @@ impl ReadiumManifestGenerator {
 		let mut book_position: usize = 1; // 1-based, book-wide
 
 		for meta in spine_items {
-			let href = self.resource_url(&meta.package_path);
+			let href = rwpm_resource_url(base_url, &meta.package_path);
 			for i in 0..meta.position_count {
 				let progression = i as f64 / meta.position_count as f64;
 				let total_progression =
@@ -155,7 +159,6 @@ impl ReadiumManifestGenerator {
 	}
 
 	fn build_metadata(
-		&self,
 		publication: &mut dyn OpenPublication,
 	) -> Result<RWPMMetadata, ReadiumError> {
 		let fallback_title = publication.fallback_title();
@@ -193,10 +196,10 @@ impl ReadiumManifestGenerator {
 			.map_err(|error| ReadiumError::Builder(error.to_string()))
 	}
 
-	fn generate_links(&self) -> Result<Vec<RWPMLink>, ReadiumError> {
+	fn generate_links(base_url: &str) -> Result<Vec<RWPMLink>, ReadiumError> {
 		[
 			RWPMLinkBuilder::default()
-				.href(format!("{}/manifest.json", self.base_url))
+				.href(format!("{base_url}/manifest.json"))
 				.media_type("application/webpub+json")
 				.rel(vec!["self".to_string()])
 				.build()
@@ -204,7 +207,7 @@ impl ReadiumManifestGenerator {
 			// Required by @readium/shared Publication.positionsFromManifest() —
 			// media type is how the client discovers the list (not rel alone).
 			RWPMLinkBuilder::default()
-				.href(format!("{}/positions.json", self.base_url))
+				.href(format!("{base_url}/positions.json"))
 				.media_type("application/vnd.readium.position-list+json")
 				.build()
 				.map_err(|error| ReadiumError::Builder(error.to_string())),
@@ -214,7 +217,7 @@ impl ReadiumManifestGenerator {
 	}
 
 	fn generate_reading_order(
-		&self,
+		base_url: &str,
 		spine: &[PublicationSpineItem],
 	) -> Result<Vec<RWPMLink>, ReadiumError> {
 		let mut reading_order = Vec::with_capacity(spine.len());
@@ -231,7 +234,7 @@ impl ReadiumManifestGenerator {
 
 			let mut builder = RWPMLinkBuilder::default();
 			builder
-				.href(self.resource_url(package_path))
+				.href(rwpm_resource_url(base_url, package_path))
 				.media_type(item.media_type.clone());
 			if let Some(ref title) = item.title {
 				builder.title(title.clone());
@@ -248,7 +251,7 @@ impl ReadiumManifestGenerator {
 	}
 
 	fn generate_resources(
-		&self,
+		base_url: &str,
 		publication: &mut dyn OpenPublication,
 	) -> Result<Vec<RWPMLink>, ReadiumError> {
 		publication
@@ -257,7 +260,7 @@ impl ReadiumManifestGenerator {
 			.filter(|resource| !resource.is_spine_item)
 			.map(|resource| {
 				RWPMLinkBuilder::default()
-					.href(self.resource_url(&resource.package_path))
+					.href(rwpm_resource_url(base_url, &resource.package_path))
 					.media_type(resource.media_type)
 					.build()
 					.map_err(|error| ReadiumError::Builder(error.to_string()))
@@ -266,27 +269,27 @@ impl ReadiumManifestGenerator {
 	}
 
 	fn generate_toc(
-		&self,
+		base_url: &str,
 		publication: &mut dyn OpenPublication,
 	) -> Result<Vec<RWPMLink>, ReadiumError> {
 		publication
 			.toc()?
 			.iter()
-			.map(|entry| self.toc_entry_to_link(entry))
+			.map(|entry| Self::toc_entry_to_link(base_url, entry))
 			.collect()
 	}
 
 	fn toc_entry_to_link(
-		&self,
+		base_url: &str,
 		entry: &PublicationTocEntry,
 	) -> Result<RWPMLink, ReadiumError> {
 		let children = entry
 			.children
 			.iter()
-			.map(|child| self.toc_entry_to_link(child))
+			.map(|child| Self::toc_entry_to_link(base_url, child))
 			.collect::<Result<Vec<_>, _>>()?;
 		RWPMLinkBuilder::default()
-			.href(self.resource_url(&entry.href))
+			.href(rwpm_resource_url(base_url, &entry.href))
 			.media_type(
 				entry
 					.media_type
@@ -373,10 +376,9 @@ pub fn enumerate_spine_for_publication(
 			continue;
 		};
 
-		let size = item
-			.search_weight
-			.or_else(|| publication.search_weight(item.spine_index))
-			.or(item.position_weight)
+		let size = publication
+			.search_weight(item.spine_index)
+			.or_else(|| publication.position_weight(item.spine_index))
 			.unwrap_or(1000);
 
 		items.push(RawItem {

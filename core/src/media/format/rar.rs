@@ -25,7 +25,9 @@ const DESCRIPTOR: FormatDescriptor = FormatDescriptor {
 	id: "rar",
 	display_name: "CBR / RAR",
 	extensions: &["cbr", "rar"],
+	upload_extensions: &["cbr"],
 	content_type: ContentType::COMIC_RAR,
+	fallback_content_types: &[ContentType::RAR],
 	accepted_upload_mimes: &["application/vnd.rar", "application/vnd.comicbook-rar"],
 	capabilities: FormatCapabilities {
 		default_reader: Some(ReaderEngine::ImagePaged),

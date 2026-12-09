@@ -11,7 +11,7 @@ use tokio::task::spawn_blocking;
 
 use crate::{
 	config::StumpConfig,
-	fs_utils::ContentType,
+	fs_utils::{ContentType, hash::generate_koreader_hash},
 	media::{
 		format::{MediaFormatHandler, detect_path_async},
 		processor::error::MediaProcessorError,
@@ -77,6 +77,27 @@ impl MediaProcessorOptions {
 pub struct GeneratedFileHashes {
 	pub stump: Option<String>,
 	pub koreader: Option<String>,
+}
+
+/// Shared hash generator used by [`MediaFormatHandler::generate_hashes`] and format processors.
+pub(crate) fn generate_hashes_with<F>(
+	path: &Path,
+	options: &MediaProcessorOptions,
+	stump_hash_fn: F,
+) -> Result<GeneratedFileHashes, MediaProcessorError>
+where
+	F: FnOnce(&Path) -> Result<String, MediaProcessorError>,
+{
+	let stump = options
+		.generate_file_hashes
+		.then(|| stump_hash_fn(path))
+		.transpose()?;
+	let koreader = options
+		.generate_koreader_hashes
+		.then(|| generate_koreader_hash(path).map_err(MediaProcessorError::from))
+		.transpose()?;
+
+	Ok(GeneratedFileHashes { stump, koreader })
 }
 
 /// Struct representing a processed file. This is the output of [`MediaFormatHandler::process`].
@@ -209,15 +230,18 @@ pub async fn get_content_types_for_pages(
 		.await?;
 	}
 
-	if handler.descriptor().capabilities.thumbnail == ThumbnailCapability::CoverOnly
-		&& pages.contains(&1)
-	{
-		let config = config.clone();
-		let (content_type, _) =
-			spawn_blocking(move || handler.extract_cover(&path, &config))
-				.await??
-				.ok_or(MediaProcessorError::CoverNotFound)?;
-		return Ok(HashMap::from([(1, content_type)]));
+	if handler.descriptor().capabilities.thumbnail == ThumbnailCapability::CoverOnly {
+		if pages.is_empty() {
+			return Ok(HashMap::new());
+		}
+		if pages.iter().all(|&page| page == 1) {
+			let config = config.clone();
+			let content_type =
+				spawn_blocking(move || handler.cover_content_type(&path, &config))
+					.await??
+					.ok_or(MediaProcessorError::CoverNotFound)?;
+			return Ok(HashMap::from([(1, content_type)]));
+		}
 	}
 
 	Err(MediaProcessorError::UnsupportedFile(

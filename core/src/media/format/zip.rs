@@ -25,7 +25,9 @@ const DESCRIPTOR: FormatDescriptor = FormatDescriptor {
 	id: "zip",
 	display_name: "CBZ / ZIP",
 	extensions: &["cbz", "zip"],
+	upload_extensions: &["cbz"],
 	content_type: ContentType::COMIC_ZIP,
+	fallback_content_types: &[ContentType::ZIP],
 	accepted_upload_mimes: &["application/zip", "application/vnd.comicbook+zip"],
 	capabilities: FormatCapabilities {
 		default_reader: Some(ReaderEngine::ImagePaged),

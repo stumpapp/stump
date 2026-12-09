@@ -14,15 +14,11 @@ use pdfium_render::prelude::{
 
 use crate::{
 	config::StumpConfig,
-	fs_utils::{
-		ContentType, FileParts, PathUtils,
-		archive::create_zip_archive,
-		hash::{self, generate_koreader_hash},
-	},
+	fs_utils::{ContentType, FileParts, PathUtils, archive::create_zip_archive, hash},
 	image::into_image_format,
 	media::processor::{
-		AnalyzedPage, GeneratedFileHashes, MediaProcessorOptions, ProcessedMediaFile,
-		error::MediaProcessorError,
+		AnalyzedPage, MediaProcessorOptions, ProcessedMediaFile,
+		error::MediaProcessorError, generate_hashes_with,
 	},
 	metadata::ProcessedMediaMetadata,
 };
@@ -33,17 +29,16 @@ use crate::{
 /// - https://github.com/ajrcarey/pdfium-render/issues/262
 static PDFIUM: OnceLock<Result<Mutex<Pdfium>, MediaProcessorError>> = OnceLock::new();
 
-pub struct PdfProcessor {
-	config: StumpConfig,
+pub struct PdfProcessor<'a> {
+	config: &'a StumpConfig,
 }
 
-impl PdfProcessor {
-	pub fn new(config: StumpConfig) -> Self {
+impl<'a> PdfProcessor<'a> {
+	pub fn new(config: &'a StumpConfig) -> Self {
 		Self { config }
 	}
 
-	pub(crate) fn generate_stump_hash(
-		&self,
+	pub(crate) fn generate_stump_hash_for_path(
 		path: &Path,
 	) -> Result<String, MediaProcessorError> {
 		let size = std::fs::metadata(path)?.len();
@@ -51,28 +46,6 @@ impl PdfProcessor {
 			return Err(MediaProcessorError::FileTooSmall);
 		}
 		Ok(hash::generate(path, size / 10)?)
-	}
-
-	pub(crate) fn generate_hashes(
-		&self,
-		path: &Path,
-		MediaProcessorOptions {
-			generate_file_hashes,
-			generate_koreader_hashes,
-			..
-		}: MediaProcessorOptions,
-	) -> Result<GeneratedFileHashes, MediaProcessorError> {
-		let stump_hash = generate_file_hashes
-			.then(|| self.generate_stump_hash(path))
-			.transpose()?;
-		let koreader_hash = generate_koreader_hashes
-			.then(|| generate_koreader_hash(path))
-			.transpose()?;
-
-		Ok(GeneratedFileHashes {
-			stump: stump_hash,
-			koreader: koreader_hash,
-		})
 	}
 
 	pub(crate) fn process_metadata(
@@ -105,7 +78,9 @@ impl PdfProcessor {
 			(pages, metadata)
 		};
 
-		let hashes = self.generate_hashes(path, options)?;
+		let hashes = generate_hashes_with(path, &options, |p| {
+			Self::generate_stump_hash_for_path(p)
+		})?;
 
 		Ok(ProcessedMediaFile {
 			path: path.to_path_buf(),
@@ -121,7 +96,7 @@ impl PdfProcessor {
 		path: &Path,
 		page: i32,
 	) -> Result<(ContentType, Vec<u8>), MediaProcessorError> {
-		render_page_with_quality(path, page, &self.config, false)
+		render_page_with_quality(path, page, self.config, false)
 	}
 
 	pub(crate) fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
@@ -713,7 +688,7 @@ mod tests {
 		let path_str = get_test_pdf_path();
 		let path = Path::new(&path_str);
 		let config = StumpConfig::debug();
-		let processor = PdfProcessor::new(config.clone());
+		let processor = PdfProcessor::new(&config);
 
 		let processed_file = processor.process(
 			path,
@@ -730,7 +705,7 @@ mod tests {
 		let path_str = get_test_pdf_path();
 		let path = Path::new(&path_str);
 		let config = StumpConfig::debug();
-		let processor = PdfProcessor::new(config);
+		let processor = PdfProcessor::new(&config);
 
 		let content_types = processor.get_page_content_types(path, vec![1]);
 		assert!(content_types.is_ok());
@@ -753,22 +728,18 @@ mod tests {
 	fn test_get_sample_size() {
 		let path_str = get_test_pdf_path();
 		let path = Path::new(&path_str);
-		let config = StumpConfig::debug();
-		let processor = PdfProcessor::new(config);
 
-		let result = processor.generate_stump_hash(path);
+		let result = PdfProcessor::generate_stump_hash_for_path(path);
 		assert!(result.is_ok());
-		assert!(result.unwrap().len() > 0);
+		assert!(!result.unwrap().is_empty());
 	}
 
 	#[test]
 	fn test_generate_stump_hash() {
 		let path_str = get_test_pdf_path();
 		let path = Path::new(&path_str);
-		let config = StumpConfig::debug();
-		let processor = PdfProcessor::new(config);
 
-		let hash = processor.generate_stump_hash(path);
+		let hash = PdfProcessor::generate_stump_hash_for_path(path);
 		assert!(hash.is_ok());
 	}
 
@@ -776,16 +747,15 @@ mod tests {
 	fn test_generate_hashes() {
 		let path_str = get_test_pdf_path();
 		let path = Path::new(&path_str);
-		let config = StumpConfig::debug();
-		let processor = PdfProcessor::new(config);
 
-		let hashes = processor.generate_hashes(
+		let hashes = generate_hashes_with(
 			path,
-			MediaProcessorOptions {
+			&MediaProcessorOptions {
 				generate_file_hashes: true,
 				generate_koreader_hashes: true,
 				..Default::default()
 			},
+			PdfProcessor::generate_stump_hash_for_path,
 		);
 		assert!(hashes.is_ok());
 		let hashes = hashes.unwrap();
@@ -802,7 +772,7 @@ mod tests {
 		let path_str = get_test_pdf_path();
 		let path = Path::new(&path_str);
 		let config = StumpConfig::debug();
-		let processor = PdfProcessor::new(config);
+		let processor = PdfProcessor::new(&config);
 
 		let page = processor.analyze_page(path, 1);
 		assert!(page.is_ok());

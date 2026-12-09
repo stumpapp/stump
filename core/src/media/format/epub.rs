@@ -26,7 +26,9 @@ use crate::{
 		},
 		processor::{
 			MediaProcessorOptions, ProcessedMediaFile,
-			epub::{EpubProcessor, get_cover, normalize_resource_path},
+			epub::{
+				EpubProcessor, get_cover, get_cover_content_type, normalize_resource_path,
+			},
 			error::MediaProcessorError,
 		},
 	},
@@ -47,7 +49,9 @@ const DESCRIPTOR: FormatDescriptor = FormatDescriptor {
 	id: "epub",
 	display_name: "EPUB",
 	extensions: &["epub"],
+	upload_extensions: &["epub"],
 	content_type: ContentType::EPUB_ZIP,
+	fallback_content_types: &[],
 	accepted_upload_mimes: &["application/epub+zip", "application/zip"],
 	capabilities: FormatCapabilities {
 		default_reader: Some(ReaderEngine::Reflowable),
@@ -99,6 +103,14 @@ impl MediaFormatHandler for EpubFormat {
 			Err(MediaProcessorError::CoverNotFound) => Ok(None),
 			Err(err) => Err(err),
 		}
+	}
+
+	fn cover_content_type(
+		&self,
+		path: &Path,
+		_config: &StumpConfig,
+	) -> Result<Option<ContentType>, MediaProcessorError> {
+		get_cover_content_type(path)
 	}
 
 	fn as_publication(&self) -> Option<&dyn PublicationSource> {
@@ -163,20 +175,22 @@ struct ZipEntryIndices {
 }
 
 fn build_zip_entry_indices<R: Read + std::io::Seek>(
-	archive: &mut ZipArchive<R>,
-) -> Result<ZipEntryIndices, ReadiumError> {
+	archive: &ZipArchive<R>,
+) -> ZipEntryIndices {
 	let mut raw = HashMap::with_capacity(archive.len());
 	let mut decoded = HashMap::with_capacity(archive.len());
 
 	for index in 0..archive.len() {
-		let name = archive.by_index(index)?.name().to_string();
-		raw.entry(name.clone()).or_insert(index);
-		if let Ok(decoded_name) = urlencoding::decode(&name) {
+		let Some(name) = archive.name_for_index(index) else {
+			continue;
+		};
+		raw.entry(name.to_string()).or_insert(index);
+		if let Ok(decoded_name) = urlencoding::decode(name) {
 			decoded.entry(decoded_name.into_owned()).or_insert(index);
 		}
 	}
 
-	Ok(ZipEntryIndices { raw, decoded })
+	ZipEntryIndices { raw, decoded }
 }
 
 fn find_zip_index(indices: &ZipEntryIndices, path: &str) -> Option<usize> {
@@ -228,8 +242,8 @@ impl EpubPublication {
 	) -> Result<&mut (ZipArchive<BufReader<File>>, ZipEntryIndices), ReadiumError> {
 		if self.zip_index.is_none() {
 			let zip_file = File::open(&self.path)?;
-			let mut archive = ZipArchive::new(BufReader::new(zip_file))?;
-			let indices = build_zip_entry_indices(&mut archive)?;
+			let archive = ZipArchive::new(BufReader::new(zip_file))?;
+			let indices = build_zip_entry_indices(&archive);
 			self.zip_index = Some((archive, indices));
 		}
 		self.zip_index
@@ -265,15 +279,29 @@ impl EpubPublication {
 		}
 	}
 
-	fn matching_toc_title(&self, idref: &str, package_path: &str) -> Option<String> {
-		self.doc
-			.toc
-			.iter()
-			.find(|nav| {
-				let content = nav.content.to_string_lossy();
-				content.contains(package_path) || content.contains(idref)
-			})
-			.map(|nav| nav.label.clone())
+	fn build_toc_title_index(
+		&self,
+	) -> (HashMap<String, String>, HashMap<String, String>) {
+		let mut by_path = HashMap::with_capacity(self.doc.toc.len());
+		let mut by_file_name = HashMap::new();
+		for nav in &self.doc.toc {
+			let raw = nav.content.to_string_lossy();
+			let without_fragment = raw.split('#').next().unwrap_or(raw.as_ref());
+			let normalized = without_fragment.trim_start_matches('/');
+			if !normalized.is_empty() {
+				by_path
+					.entry(normalized.to_string())
+					.or_insert_with(|| nav.label.clone());
+				if let Some(file_name) =
+					Path::new(normalized).file_name().and_then(|n| n.to_str())
+				{
+					by_file_name
+						.entry(file_name.to_string())
+						.or_insert_with(|| nav.label.clone());
+				}
+			}
+		}
+		(by_path, by_file_name)
 	}
 
 	fn entry_uncompressed_size(
@@ -348,35 +376,39 @@ impl OpenPublication for EpubPublication {
 	}
 
 	fn spine(&mut self) -> Result<Vec<PublicationSpineItem>, ReadiumError> {
-		let raw_spine = self.doc.spine.clone();
-		let mut items = Vec::with_capacity(raw_spine.len());
+		let (toc_by_path, toc_by_file_name) = self.build_toc_title_index();
+		let mut items = Vec::with_capacity(self.doc.spine.len());
 
-		for (spine_index, item) in raw_spine.into_iter().enumerate() {
-			let resource = self.doc.resources.get(&item.idref).cloned();
-			let (package_path, media_type, title, position_weight) = match resource {
-				Some(res) => {
-					let pkg_path = path_to_utf8_string(&res.path)?;
-					let title = self.matching_toc_title(&item.idref, &pkg_path);
-					let position_weight = self
-						.doc
-						.get_resource_compressed_size(&item.idref)
-						.map(|s| s as usize);
-					(Some(pkg_path), res.mime, title, position_weight)
-				},
-				None => (None, "application/xhtml+xml".to_string(), None, None),
-			};
+		for (spine_index, item) in self.doc.spine.iter().enumerate() {
+			let (package_path, media_type, title) =
+				match self.doc.resources.get(&item.idref) {
+					Some(res) => {
+						let pkg_path = path_to_utf8_string(&res.path)?;
+						let normalized_pkg = pkg_path.trim_start_matches('/');
+						let title = toc_by_path
+							.get(normalized_pkg)
+							.or_else(|| toc_by_path.get(&item.idref))
+							.or_else(|| {
+								Path::new(normalized_pkg)
+									.file_name()
+									.and_then(|n| n.to_str())
+									.and_then(|name| toc_by_file_name.get(name))
+							})
+							.cloned();
+						(Some(pkg_path), res.mime.clone(), title)
+					},
+					None => (None, "application/xhtml+xml".to_string(), None),
+				};
 
 			items.push(PublicationSpineItem {
 				spine_index,
-				idref: item.idref,
-				id: item.id,
+				idref: item.idref.clone(),
+				id: item.id.clone(),
 				package_path,
 				media_type,
 				title,
 				linear: item.linear,
-				properties: item.properties,
-				position_weight,
-				search_weight: None,
+				properties: item.properties.clone(),
 			});
 		}
 
@@ -454,6 +486,13 @@ impl OpenPublication for EpubPublication {
 			});
 
 		Ok(PublicationResourceData { media_type, bytes })
+	}
+
+	fn position_weight(&mut self, spine_index: usize) -> Option<usize> {
+		let idref = self.doc.spine.get(spine_index)?.idref.clone();
+		self.doc
+			.get_resource_compressed_size(&idref)
+			.map(|s| s as usize)
 	}
 
 	fn search_weight(&mut self, spine_index: usize) -> Option<usize> {
@@ -681,5 +720,15 @@ mod tests {
 		let bytes =
 			read_zip_entry_bounded(&mut archive, 0, 256, &cancel).expect("within bound");
 		assert_eq!(bytes, payload);
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn path_to_utf8_string_rejects_non_utf8_path() {
+		use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+
+		let invalid_os = OsString::from_vec(vec![255]);
+		let err = path_to_utf8_string(Path::new(&invalid_os)).unwrap_err();
+		assert!(matches!(err, ReadiumError::EpubRead(_)));
 	}
 }

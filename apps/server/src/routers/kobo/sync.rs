@@ -3,10 +3,12 @@ use models::entity::{
 	media::{self},
 	user::AuthUser,
 };
-use sea_orm::{Condition, Set};
-
-use sea_orm::prelude::*;
-use sea_orm::query::*;
+use sea_orm::{
+	Condition, ExprTrait, Set,
+	prelude::*,
+	query::*,
+	sea_query::{Expr, Func},
+};
 
 use crate::routers::kobo::sync_token::SyncToken;
 use stump_core::{
@@ -15,11 +17,13 @@ use stump_core::{
 };
 
 fn kobo_extension_condition() -> Condition {
-	let mut condition = Condition::any();
-	for ext in kobo_extensions() {
-		condition = condition.add(media::Column::Extension.eq(ext));
+	let exts = kobo_extensions();
+	if exts.is_empty() {
+		Condition::all().add(Expr::val(false))
+	} else {
+		Condition::all()
+			.add(Expr::expr(Func::lower(Expr::col(media::Column::Extension))).is_in(exts))
 	}
-	condition
 }
 
 pub struct KoboSync {

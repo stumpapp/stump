@@ -13,11 +13,11 @@ use crate::{
 	fs_utils::{
 		ContentType, FileParts, PathUtils,
 		archive::create_zip_archive,
-		hash::{self, HASH_SAMPLE_COUNT, HASH_SAMPLE_SIZE, generate_koreader_hash},
+		hash::{self, HASH_SAMPLE_COUNT, HASH_SAMPLE_SIZE},
 	},
 	media::processor::{
-		AnalyzedPage, GeneratedFileHashes, MediaProcessorOptions, ProcessedMediaFile,
-		error::MediaProcessorError, zip::ZipProcessor,
+		AnalyzedPage, MediaProcessorOptions, ProcessedMediaFile,
+		error::MediaProcessorError, generate_hashes_with, zip::ZipProcessor,
 	},
 	metadata::{ProcessedMediaMetadata, utils::comic_info_metadata},
 };
@@ -45,30 +45,6 @@ impl RarProcessor {
 		}
 
 		Ok(hash::generate(path, sample_size)?)
-	}
-
-	pub(crate) fn generate_hashes(
-		&self,
-		path: &Path,
-		MediaProcessorOptions {
-			generate_file_hashes,
-			generate_koreader_hashes,
-			..
-		}: MediaProcessorOptions,
-	) -> Result<GeneratedFileHashes, MediaProcessorError> {
-		let stump_hash = generate_file_hashes
-			.then(|| self.generate_stump_hash(path))
-			.transpose()?;
-		// TODO(koreader): should confirm whether we care about generating for
-		// rar files, or just keep it for epubs
-		let koreader_hash = generate_koreader_hashes
-			.then(|| generate_koreader_hash(path))
-			.transpose()?;
-
-		Ok(GeneratedFileHashes {
-			stump: stump_hash,
-			koreader: koreader_hash,
-		})
 	}
 
 	pub(crate) fn process_metadata(
@@ -108,7 +84,8 @@ impl RarProcessor {
 		path: &Path,
 		options: MediaProcessorOptions,
 	) -> Result<ProcessedMediaFile, MediaProcessorError> {
-		let hashes = self.generate_hashes(path, options.clone())?;
+		let hashes =
+			generate_hashes_with(path, &options, |p| self.generate_stump_hash(p))?;
 
 		if options.convert_rar_to_zip {
 			let zip_path = convert_to_zip(path, options.clone())?;

@@ -9,14 +9,11 @@ use std::{
 use zip::ZipArchive;
 
 use crate::{
-	fs_utils::{
-		ContentType, FileParts, PathUtils,
-		hash::{self, generate_koreader_hash},
-	},
+	fs_utils::{ContentType, FileParts, PathUtils, hash},
 	media::{
 		processor::{
-			AnalyzedPage, GeneratedFileHashes, MediaProcessorOptions, ProcessedMediaFile,
-			error::MediaProcessorError,
+			AnalyzedPage, MediaProcessorOptions, ProcessedMediaFile,
+			error::MediaProcessorError, generate_hashes_with,
 		},
 		utils::sort_file_names,
 	},
@@ -46,30 +43,6 @@ impl ZipProcessor {
 		}
 
 		Ok(hash::generate(path, sample_size)?)
-	}
-
-	pub(crate) fn generate_hashes(
-		&self,
-		path: &Path,
-		MediaProcessorOptions {
-			generate_file_hashes,
-			generate_koreader_hashes,
-			..
-		}: MediaProcessorOptions,
-	) -> Result<GeneratedFileHashes, MediaProcessorError> {
-		let stump_hash = generate_file_hashes
-			.then(|| self.generate_stump_hash(path))
-			.transpose()?;
-		// TODO(koreader): should confirm whether we care about generating for
-		// zip files, or just keep it for epubs
-		let koreader_hash = generate_koreader_hashes
-			.then(|| generate_koreader_hash(path))
-			.transpose()?;
-
-		Ok(GeneratedFileHashes {
-			stump: stump_hash,
-			koreader: koreader_hash,
-		})
 	}
 
 	pub(crate) fn process_metadata(
@@ -127,7 +100,8 @@ impl ZipProcessor {
 	) -> Result<ProcessedMediaFile, MediaProcessorError> {
 		let process_metadata = options.process_metadata;
 		let organization_mode = options.organization_mode;
-		let hashes = self.generate_hashes(path, options)?;
+		let hashes =
+			generate_hashes_with(path, &options, |p| self.generate_stump_hash(p))?;
 		let mut metadata = None;
 		let mut pages = 0;
 

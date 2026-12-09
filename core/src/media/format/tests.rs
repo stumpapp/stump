@@ -1,4 +1,8 @@
-use std::{collections::HashMap, io::Cursor, path::Path};
+use std::{
+	collections::{HashMap, HashSet},
+	io::Cursor,
+	path::Path,
+};
 
 use models::shared::format::{ProgressModel, ReaderEngine, ThumbnailCapability};
 use tokio_util::sync::CancellationToken;
@@ -13,10 +17,11 @@ use crate::{
 			EpubFormat, MediaFormatHandler, OpenPublication, PdfFormat,
 			PublicationMetadata, PublicationOutline, PublicationResource,
 			PublicationResourceData, PublicationRootInfo, PublicationSpineItem,
-			PublicationTocEntry, RarFormat, SpineSearchText, ZipFormat, by_extension,
-			capabilities_for_extension, detect_path, is_supported_path, kobo_extensions,
-			readium_extensions, supported_formats, validate_book_upload,
-			validate_series_upload_entry,
+			PublicationTocEntry, RarFormat, SpineSearchText, ZipFormat, all_handlers,
+			by_extension, capabilities_for_extension, capabilities_for_path,
+			capabilities_for_path_async, detect_path, is_supported_path, kobo_extensions,
+			open_publication, readium_extensions, supported_formats,
+			validate_book_upload, validate_series_upload_entry,
 		},
 	},
 	readium::{
@@ -35,6 +40,8 @@ fn test_file_name_matching() {
 	assert!(epub.matches_file_name("book.epub"));
 	assert!(epub.matches_file_name("BOOK.EPUB"));
 	assert!(!epub.matches_file_name(".epub"));
+	assert!(!epub.matches_file_name("subdir/.epub"));
+	assert!(!epub.matches_file_name("book.epub "));
 	assert!(!epub.matches_file_name("book.pdf"));
 
 	assert!(pdf.matches_file_name("manual.pdf"));
@@ -45,11 +52,15 @@ fn test_file_name_matching() {
 	assert!(rar.matches_file_name("ISSUE.CBR"));
 	assert!(rar.matches_file_name("archive.rar"));
 	assert!(!rar.matches_file_name(".cbr"));
+	assert!(rar.matches_upload_file_name("issue.cbr"));
+	assert!(!rar.matches_upload_file_name("archive.rar"));
 
 	assert!(zip.matches_file_name("issue.cbz"));
 	assert!(zip.matches_file_name("ISSUE.CBZ"));
 	assert!(zip.matches_file_name("archive.zip"));
 	assert!(!zip.matches_file_name(".cbz"));
+	assert!(zip.matches_upload_file_name("issue.cbz"));
+	assert!(!zip.matches_upload_file_name("archive.zip"));
 }
 
 #[test]
@@ -146,8 +157,38 @@ fn test_capabilities_and_format_lists() {
 #[test]
 fn test_upload_validation_via_registry() {
 	let epub_bytes = std::fs::read(get_test_epub_path()).expect("read epub");
-	let mut epub_reader = Cursor::new(epub_bytes);
+	let mut epub_reader = Cursor::new(epub_bytes.clone());
 	assert!(validate_book_upload("novel.epub", &mut epub_reader).is_ok());
+
+	let cbz_bytes = std::fs::read(get_test_cbz_path()).expect("read cbz");
+	let mut cbz_reader = Cursor::new(cbz_bytes.clone());
+	assert!(validate_book_upload("issue.cbz", &mut cbz_reader).is_ok());
+
+	let rar_bytes = std::fs::read(get_test_rar_path()).expect("read rar");
+	let mut cbr_reader = Cursor::new(rar_bytes.clone());
+	assert!(validate_book_upload("issue.cbr", &mut cbr_reader).is_ok());
+
+	let pdf_bytes = std::fs::read(get_test_pdf_path()).expect("read pdf");
+	let mut pdf_reader = Cursor::new(pdf_bytes);
+	assert!(validate_book_upload("manual.pdf", &mut pdf_reader).is_ok());
+
+	// Raw .zip and .rar uploads must be rejected (upload allowlist is .cbz/.cbr/.epub/.pdf).
+	let mut raw_zip = Cursor::new(cbz_bytes.clone());
+	assert!(validate_book_upload("archive.zip", &mut raw_zip).is_err());
+	assert!(validate_series_upload_entry("archive.zip", &mut &cbz_bytes[..]).is_err());
+
+	let mut raw_rar = Cursor::new(rar_bytes.clone());
+	assert!(validate_book_upload("archive.rar", &mut raw_rar).is_err());
+	assert!(validate_series_upload_entry("archive.rar", &mut &rar_bytes[..]).is_err());
+
+	// Trailing whitespace and nested dotfiles must be rejected.
+	let mut trailing_ws = Cursor::new(epub_bytes.clone());
+	assert!(validate_book_upload("book.epub ", &mut trailing_ws).is_err());
+	assert!(validate_series_upload_entry("book.epub ", &mut &epub_bytes[..]).is_err());
+	assert!(validate_series_upload_entry("subdir/.epub", &mut &epub_bytes[..]).is_err());
+	assert!(
+		validate_series_upload_entry("subdir/.json", &mut &b"{\"ok\":true}"[..]).is_err()
+	);
 
 	// Spoofed PNG uploaded as .cbz must fail magic-byte validation.
 	let png_magic = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR";
@@ -158,18 +199,32 @@ fn test_upload_validation_via_registry() {
 	let mut exe = Cursor::new(b"MZ\x90\x00");
 	assert!(validate_book_upload("bad.exe", &mut exe).is_err());
 
-	// Series zip sidecars allow valid PNG & JSON while rejecting invalid JSON.
+	// Series zip sidecars allow valid PNG & JSON while rejecting malformed JSON.
 	assert!(validate_series_upload_entry("cover.png", &mut &png_magic[..]).is_ok());
 	assert!(
 		validate_series_upload_entry("meta.json", &mut &b"{\"ok\":true}"[..]).is_ok()
 	);
+	assert!(
+		validate_series_upload_entry("ws.json", &mut &b"   \n\t{\"ok\":true}"[..])
+			.is_ok()
+	);
 	assert!(validate_series_upload_entry("bad.json", &mut &b"not json"[..]).is_err());
+	assert!(validate_series_upload_entry("xss.json", &mut &b"{<script>"[..]).is_err());
+
+	// Garbage after byte 128 must be rejected by full JSON validation.
+	let mut trailing_garbage = String::from("{\"title\":\"");
+	trailing_garbage.push_str(&"a".repeat(130));
+	trailing_garbage.push_str("\"} trailing garbage");
+	assert!(
+		validate_series_upload_entry("series.json", &mut trailing_garbage.as_bytes())
+			.is_err()
+	);
 
 	// JSON with a leading UTF-8 BOM should be accepted.
 	let bom_json = b"\xEF\xBB\xBF{\"title\":\"Series\"}";
 	assert!(validate_series_upload_entry("series.json", &mut &bom_json[..]).is_ok());
 
-	// JSON where a 2-byte Cyrillic character straddles the 128-byte sample boundary.
+	// JSON where a 2-byte Cyrillic character straddles the 128-byte boundary.
 	let mut split_utf8_json = String::from("{\"title\":\"");
 	split_utf8_json.push_str(&"a".repeat(127 - split_utf8_json.len()));
 	split_utf8_json.push_str("Я\"}");
@@ -178,6 +233,73 @@ fn test_upload_validation_via_registry() {
 		validate_series_upload_entry("series.json", &mut split_utf8_json.as_bytes())
 			.is_ok()
 	);
+}
+
+#[tokio::test]
+async fn test_open_publication_and_capabilities_on_misnamed_epub() {
+	let temp = tempfile::tempdir().expect("tempdir");
+	let misnamed_zip = temp.path().join("book_renamed.zip");
+	std::fs::copy(get_test_epub_path(), &misnamed_zip).expect("copy epub as zip");
+
+	let detected = detect_path(&misnamed_zip).expect("detect misnamed epub");
+	assert_eq!(detected.descriptor().id, "epub");
+
+	let sync_caps = capabilities_for_path(&misnamed_zip);
+	assert!(sync_caps.supports_readium);
+	assert_eq!(sync_caps.default_reader, Some(ReaderEngine::Reflowable));
+
+	let async_caps = capabilities_for_path_async(&misnamed_zip).await;
+	assert_eq!(async_caps, sync_caps);
+
+	let publication = open_publication(&misnamed_zip).expect("open misnamed epub");
+	assert!(publication.raw_spine_len() > 0);
+}
+
+#[test]
+fn test_registry_invariants() {
+	let mut seen_extensions = HashSet::new();
+
+	for handler in all_handlers() {
+		let desc = handler.descriptor();
+		let caps = desc.capabilities;
+
+		assert_eq!(
+			caps.supports_readium,
+			handler.as_publication().is_some(),
+			"supports_readium mismatch for {}",
+			desc.id
+		);
+		if caps.supports_page_analysis || caps.supports_opds_pse {
+			assert!(
+				handler.as_paged().is_some(),
+				"paged capability without PagedMediaReader for {}",
+				desc.id
+			);
+		}
+		assert!(
+			caps.default_reader.is_some(),
+			"missing default_reader for {}",
+			desc.id
+		);
+		assert!(
+			!desc.upload_extensions.is_empty(),
+			"empty upload_extensions for {}",
+			desc.id
+		);
+		for upload_ext in desc.upload_extensions {
+			assert!(
+				desc.extensions.contains(upload_ext),
+				"upload extension {upload_ext} not in extensions for {}",
+				desc.id
+			);
+		}
+		for ext in desc.extensions {
+			assert!(
+				seen_extensions.insert(*ext),
+				"duplicate registered extension: {ext}"
+			);
+		}
+	}
 }
 
 struct MockPublication {
@@ -210,7 +332,7 @@ impl OpenPublication for MockPublication {
 			.chapters
 			.iter()
 			.enumerate()
-			.map(|(idx, (path, title, text))| PublicationSpineItem {
+			.map(|(idx, (path, title, _))| PublicationSpineItem {
 				spine_index: idx,
 				idref: format!("part-{idx}"),
 				id: Some(format!("part-{idx}")),
@@ -219,8 +341,6 @@ impl OpenPublication for MockPublication {
 				title: Some((*title).to_string()),
 				linear: true,
 				properties: None,
-				position_weight: Some(text.len().max(1)),
-				search_weight: Some(text.len().max(1)),
 			})
 			.collect())
 	}
@@ -284,6 +404,18 @@ impl OpenPublication for MockPublication {
 			.ok_or_else(|| ReadiumError::ResourceNotFound(normalized_path.to_string()))
 	}
 
+	fn position_weight(&mut self, spine_index: usize) -> Option<usize> {
+		self.chapters
+			.get(spine_index)
+			.map(|(_, _, text)| text.len().max(1))
+	}
+
+	fn search_weight(&mut self, spine_index: usize) -> Option<usize> {
+		self.chapters
+			.get(spine_index)
+			.map(|(_, _, text)| text.len().max(1))
+	}
+
 	fn read_spine_searchable_text(
 		&mut self,
 		spine_index: usize,
@@ -317,18 +449,20 @@ fn test_mock_publication_drives_readium_search_and_outline() {
 		],
 	};
 
-	let generator =
-		ReadiumManifestGenerator::new("unused", "https://example.com/api/v2/epub/1");
-	let manifest = generator
-		.generate_manifest_from(&mut mock)
-		.expect("manifest from mock");
+	let manifest = ReadiumManifestGenerator::generate_manifest_from(
+		"https://example.com/api/v2/epub/1",
+		&mut mock,
+	)
+	.expect("manifest from mock");
 	assert_eq!(manifest.metadata.title, "Format Agnostic Book");
 	assert_eq!(manifest.reading_order.len(), 2);
 	assert_eq!(manifest.toc.len(), 2);
 
-	let positions = generator
-		.generate_positions_from(&mut mock)
-		.expect("positions from mock");
+	let positions = ReadiumManifestGenerator::generate_positions_from(
+		"https://example.com/api/v2/epub/1",
+		&mut mock,
+	)
+	.expect("positions from mock");
 	assert_eq!(positions.total, 2);
 
 	let outline = PublicationOutline::from_open(&mut mock).expect("outline from mock");

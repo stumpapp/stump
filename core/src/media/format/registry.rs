@@ -8,11 +8,13 @@ use crate::{
 		format::{
 			EpubFormat, MediaFormatHandler, OpenPublication, PdfFormat,
 			PublicationOutline, RarFormat, ReadSeek, ZipFormat,
-			traits::validate_magic_bytes,
+			traits::{matches_extension_list, validate_magic_bytes},
 		},
 		processor::error::MediaProcessorError,
 	},
 };
+
+const MAX_SIDECAR_JSON_BYTES: usize = 2 * 1024 * 1024;
 
 /// Ordered list of registered media format handlers.
 ///
@@ -75,6 +77,14 @@ pub fn by_file_name(file_name: &str) -> Option<&'static dyn MediaFormatHandler> 
 		.find(|handler| handler.descriptor().matches_file_name(file_name))
 }
 
+/// Look up a registered format handler by upload-allowed filename extension.
+pub fn by_upload_file_name(file_name: &str) -> Option<&'static dyn MediaFormatHandler> {
+	HANDLERS
+		.iter()
+		.copied()
+		.find(|handler| handler.descriptor().matches_upload_file_name(file_name))
+}
+
 fn sniff_content_type_sync(path: &Path) -> Option<ContentType> {
 	let mime = infer::get_from_path(path)
 		.ok()
@@ -119,8 +129,12 @@ fn detect_by_name_and_sniff(
 				return Some(exact);
 			}
 
-			if ct == ContentType::ZIP {
-				return Some(&ZipFormat);
+			if let Some(fallback) = HANDLERS
+				.iter()
+				.copied()
+				.find(|handler| handler.descriptor().matches_fallback_content_type(ct))
+			{
+				return Some(fallback);
 			}
 
 			return HANDLERS
@@ -133,18 +147,28 @@ fn detect_by_name_and_sniff(
 	None
 }
 
+fn should_sniff_path(path: &Path, file_name: &str) -> bool {
+	by_file_name(file_name).is_some() || path.extension().is_none()
+}
+
 /// Detect the format handler for a filesystem path synchronously.
 pub fn detect_path(path: &Path) -> Option<&'static dyn MediaFormatHandler> {
-	let file_name = path.file_name()?.to_str()?;
+	let file_name = path.file_name()?.to_string_lossy();
+	if !should_sniff_path(path, &file_name) {
+		return None;
+	}
 	let sniffed = sniff_content_type_sync(path);
-	detect_by_name_and_sniff(file_name, sniffed)
+	detect_by_name_and_sniff(&file_name, sniffed)
 }
 
 /// Detect the format handler for a filesystem path asynchronously (offloads sniffing).
 pub async fn detect_path_async(path: &Path) -> Option<&'static dyn MediaFormatHandler> {
-	let file_name = path.file_name()?.to_str()?;
+	let file_name = path.file_name()?.to_string_lossy();
+	if !should_sniff_path(path, &file_name) {
+		return None;
+	}
 	let sniffed = sniff_content_type_async(path).await;
-	detect_by_name_and_sniff(file_name, sniffed)
+	detect_by_name_and_sniff(&file_name, sniffed)
 }
 
 /// Returns `true` when `path` resolves to a supported media format handler.
@@ -161,22 +185,13 @@ pub fn capabilities_for_extension(extension: &str) -> FormatCapabilities {
 
 /// Resolve declared capabilities for a media path, falling back to [`FormatCapabilities::unknown()`].
 pub fn capabilities_for_path(path: &Path) -> FormatCapabilities {
-	let file_name = path.file_name().and_then(|s| s.to_str());
-	if let Some(handler) = file_name.and_then(by_file_name) {
-		return handler.descriptor().capabilities;
-	}
 	detect_path(path)
 		.map(|handler| handler.descriptor().capabilities)
 		.unwrap_or_else(FormatCapabilities::unknown)
 }
 
-/// Resolve declared capabilities for a media path asynchronously, offloading magic-byte
-/// sniffing when the filename extension is unrecognized.
+/// Resolve declared capabilities for a media path asynchronously, offloading magic-byte sniffing.
 pub async fn capabilities_for_path_async(path: &Path) -> FormatCapabilities {
-	let file_name = path.file_name().and_then(|s| s.to_str());
-	if let Some(handler) = file_name.and_then(by_file_name) {
-		return handler.descriptor().capabilities;
-	}
 	detect_path_async(path)
 		.await
 		.map(|handler| handler.descriptor().capabilities)
@@ -207,8 +222,8 @@ pub fn open_publication(
 ) -> Result<Box<dyn OpenPublication>, crate::readium::ReadiumError> {
 	let handler = path
 		.file_name()
-		.and_then(|s| s.to_str())
-		.and_then(by_file_name)
+		.and_then(|s| by_file_name(&s.to_string_lossy()))
+		.filter(|handler| handler.as_publication().is_some())
 		.or_else(|| detect_path(path))
 		.ok_or_else(|| {
 			crate::readium::ReadiumError::UnsupportedFormat(path.display().to_string())
@@ -234,7 +249,7 @@ pub fn validate_book_upload(
 	file_name: &str,
 	reader: &mut dyn ReadSeek,
 ) -> Result<(), MediaProcessorError> {
-	let handler = by_file_name(file_name).ok_or_else(|| {
+	let handler = by_upload_file_name(file_name).ok_or_else(|| {
 		MediaProcessorError::UnsupportedFile(format!(
 			"File {file_name} has a disallowed extension"
 		))
@@ -247,37 +262,40 @@ pub fn validate_series_upload_entry(
 	file_name: &str,
 	reader: &mut dyn Read,
 ) -> Result<(), MediaProcessorError> {
-	if let Some(handler) = by_file_name(file_name) {
+	if let Some(handler) = by_upload_file_name(file_name) {
 		return handler.validate_upload_stream(file_name, reader);
 	}
 
-	let lower = file_name.trim().to_ascii_lowercase();
-	let Some(accepted_mimes) = SERIES_SIDECAR_TYPES.iter().find_map(|(ext, mimes)| {
-		let stem = lower.strip_suffix(ext)?;
-		(stem.ends_with('.') && stem.len() > 1).then_some(*mimes)
-	}) else {
+	let Some((matched_ext, accepted_mimes)) =
+		SERIES_SIDECAR_TYPES.iter().find_map(|(ext, mimes)| {
+			matches_extension_list(file_name, &[*ext]).then_some((*ext, *mimes))
+		})
+	else {
 		return Err(MediaProcessorError::UnsupportedFile(format!(
 			"Zip contents {file_name} has a disallowed extension"
 		)));
 	};
 
-	let mut sample = Vec::with_capacity(128);
-	reader.take(128).read_to_end(&mut sample)?;
-	if lower.ends_with(".json") {
-		let body = sample.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&sample);
-		if let Err(err) = std::str::from_utf8(body) {
-			if err.error_len().is_some() {
-				return Err(err.into());
-			}
-		}
-		let trimmed = body.iter().copied().find(|b| !b.is_ascii_whitespace());
-		if !matches!(trimmed, Some(b'{' | b'[')) {
+	if matched_ext == "json" {
+		let mut buf = Vec::new();
+		reader
+			.take((MAX_SIDECAR_JSON_BYTES + 1) as u64)
+			.read_to_end(&mut buf)?;
+		if buf.len() > MAX_SIDECAR_JSON_BYTES {
 			return Err(MediaProcessorError::UnsupportedFile(format!(
-				"Zip contents {file_name} is not valid JSON"
+				"Zip contents {file_name} exceeds maximum JSON sidecar size"
 			)));
 		}
+		let body = buf.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&buf);
+		serde_json::from_slice::<serde_json::Value>(body).map_err(|_| {
+			MediaProcessorError::UnsupportedFile(format!(
+				"Zip contents {file_name} is not valid JSON"
+			))
+		})?;
 		return Ok(());
 	}
 
+	let mut sample = Vec::with_capacity(128);
+	reader.take(128).read_to_end(&mut sample)?;
 	validate_magic_bytes(file_name, &sample, accepted_mimes)
 }

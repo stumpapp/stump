@@ -31,7 +31,9 @@ const DESCRIPTOR: FormatDescriptor = FormatDescriptor {
 	id: "pdf",
 	display_name: "PDF",
 	extensions: &["pdf"],
+	upload_extensions: &["pdf"],
 	content_type: ContentType::PDF,
+	fallback_content_types: &[],
 	accepted_upload_mimes: &["application/pdf"],
 	capabilities: FormatCapabilities {
 		default_reader: Some(ReaderEngine::ImagePaged),
@@ -52,7 +54,7 @@ impl MediaFormatHandler for PdfFormat {
 	}
 
 	fn generate_stump_hash(&self, path: &Path) -> Result<String, MediaProcessorError> {
-		PdfProcessor::new(StumpConfig::default()).generate_stump_hash(path)
+		PdfProcessor::generate_stump_hash_for_path(path)
 	}
 
 	fn process_metadata(
@@ -61,7 +63,7 @@ impl MediaFormatHandler for PdfFormat {
 		organization_mode: OrganizationMode,
 		config: &StumpConfig,
 	) -> Result<Option<ProcessedMediaMetadata>, MediaProcessorError> {
-		PdfProcessor::new(config.clone()).process_metadata(path, organization_mode)
+		PdfProcessor::new(config).process_metadata(path, organization_mode)
 	}
 
 	fn process(
@@ -70,7 +72,7 @@ impl MediaFormatHandler for PdfFormat {
 		options: &MediaProcessorOptions,
 		config: &StumpConfig,
 	) -> Result<ProcessedMediaFile, MediaProcessorError> {
-		PdfProcessor::new(config.clone()).process(path, options.clone())
+		PdfProcessor::new(config).process(path, options.clone())
 	}
 
 	fn extract_cover(
@@ -78,11 +80,16 @@ impl MediaFormatHandler for PdfFormat {
 		path: &Path,
 		config: &StumpConfig,
 	) -> Result<Option<(ContentType, Vec<u8>)>, MediaProcessorError> {
-		let adjusted_config = StumpConfig {
-			pdf_prerender_range: 0,
-			..config.clone()
+		let cover_result = if config.pdf_prerender_range == 0 {
+			PdfProcessor::new(config).get_page(path, 1)
+		} else {
+			let adjusted_config = StumpConfig {
+				pdf_prerender_range: 0,
+				..config.clone()
+			};
+			PdfProcessor::new(&adjusted_config).get_page(path, 1)
 		};
-		match PdfProcessor::new(adjusted_config).get_page(path, 1) {
+		match cover_result {
 			Ok(cover) => Ok(Some(cover)),
 			Err(MediaProcessorError::PageNotFound) => Ok(None),
 			Err(err) => Err(err),
@@ -101,7 +108,7 @@ impl PagedMediaReader for PdfFormat {
 		page: i32,
 		config: &StumpConfig,
 	) -> Result<(ContentType, Vec<u8>), MediaProcessorError> {
-		PdfProcessor::new(config.clone()).get_page(path, page)
+		PdfProcessor::new(config).get_page(path, page)
 	}
 
 	fn try_read_page_async(
@@ -120,7 +127,7 @@ impl PagedMediaReader for PdfFormat {
 		path: &Path,
 		config: &StumpConfig,
 	) -> Result<i32, MediaProcessorError> {
-		PdfProcessor::new(config.clone()).get_page_count(path)
+		PdfProcessor::new(config).get_page_count(path)
 	}
 
 	fn get_page_content_types(
@@ -129,7 +136,7 @@ impl PagedMediaReader for PdfFormat {
 		pages: &[i32],
 		config: &StumpConfig,
 	) -> Result<HashMap<i32, ContentType>, MediaProcessorError> {
-		PdfProcessor::new(config.clone()).get_page_content_types(path, pages.to_vec())
+		PdfProcessor::new(config).get_page_content_types(path, pages.to_vec())
 	}
 
 	fn analyze_page(
@@ -138,6 +145,6 @@ impl PagedMediaReader for PdfFormat {
 		page: i32,
 		config: &StumpConfig,
 	) -> Result<AnalyzedPage, MediaProcessorError> {
-		PdfProcessor::new(config.clone()).analyze_page(path, page)
+		PdfProcessor::new(config).analyze_page(path, page)
 	}
 }

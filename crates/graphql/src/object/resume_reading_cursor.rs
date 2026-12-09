@@ -1,7 +1,11 @@
 use async_graphql::{ComplexObject, Context, Result, SimpleObject};
 use models::{entity::media, shared::readium::ReadiumLocator};
 use num_traits::ToPrimitive;
-use sea_orm::{Condition, QuerySelect, prelude::*};
+use sea_orm::{
+	Condition, ExprTrait, QuerySelect,
+	prelude::*,
+	sea_query::{Expr, Func},
+};
 use stump_core::{media::format::readium_extensions, readium::ReadiumManifestGenerator};
 use tokio::task::spawn_blocking;
 
@@ -50,10 +54,14 @@ impl ResumeReadingCursor {
 
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
-		let mut ext_condition = Condition::any();
-		for ext in readium_extensions() {
-			ext_condition = ext_condition.add(media::Column::Extension.like(ext));
-		}
+		let exts = readium_extensions();
+		let ext_condition = if exts.is_empty() {
+			Condition::all().add(Expr::val(false))
+		} else {
+			Condition::all().add(
+				Expr::expr(Func::lower(Expr::col(media::Column::Extension))).is_in(exts),
+			)
+		};
 
 		let Some(book) = media::Entity::find_by_id(self.media_id.clone())
 			.select_only()

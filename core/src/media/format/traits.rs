@@ -13,10 +13,10 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
 	config::StumpConfig,
-	fs_utils::{ContentType, hash::generate_koreader_hash},
+	fs_utils::ContentType,
 	media::processor::{
 		AnalyzedPage, GeneratedFileHashes, MediaProcessorOptions, ProcessedMediaFile,
-		error::MediaProcessorError,
+		error::MediaProcessorError, generate_hashes_with,
 	},
 	metadata::ProcessedMediaMetadata,
 	readium::{EpubSearchError, ReadiumError},
@@ -33,8 +33,12 @@ pub struct FormatDescriptor {
 	pub display_name: &'static str,
 	/// Lowercase extensions without a leading dot (e.g., `"cbz"`, `"epub"`, `"pdf"`).
 	pub extensions: &'static [&'static str],
+	/// Lowercase extensions allowed for user uploads (subset of `extensions`).
+	pub upload_extensions: &'static [&'static str],
 	/// Primary [`ContentType`] representing this format.
 	pub content_type: ContentType,
+	/// Generic container [`ContentType`]s that should fall back to this handler during misnamed-file recovery.
+	pub fallback_content_types: &'static [ContentType],
 	/// Allowed MIME types returned by magic-byte sniffing during file upload validation.
 	pub accepted_upload_mimes: &'static [&'static str],
 	/// Declarative feature and UI capability flags.
@@ -63,27 +67,45 @@ impl FormatDescriptor {
 	}
 
 	/// Returns `true` when `file_name` ends with `.{ext}` (case-insensitive) for any
-	/// registered extension while ignoring extension-only dotfiles such as `.epub`.
+	/// registered extension while ignoring extension-only dotfiles such as `.epub` or
+	/// `subdir/.epub`, and without trimming surrounding whitespace.
 	pub fn matches_file_name(&self, file_name: &str) -> bool {
-		let trimmed = file_name.trim();
-		self.extensions.iter().any(|ext| {
-			let suffix_len = ext.len();
-			if trimmed.len() <= suffix_len + 1 {
-				return false;
-			}
-			let split_idx = trimmed.len() - suffix_len;
-			if !trimmed.is_char_boundary(split_idx) {
-				return false;
-			}
-			let (stem, suffix) = trimmed.split_at(split_idx);
-			stem.ends_with('.') && suffix.eq_ignore_ascii_case(ext)
-		})
+		matches_extension_list(file_name, self.extensions)
+	}
+
+	/// Returns `true` when `file_name` matches an extension permitted for user uploads.
+	pub fn matches_upload_file_name(&self, file_name: &str) -> bool {
+		matches_extension_list(file_name, self.upload_extensions)
+	}
+
+	/// Returns `true` when `sniffed` matches a generic container fallback declared by this format.
+	pub fn matches_fallback_content_type(&self, sniffed: ContentType) -> bool {
+		self.fallback_content_types.contains(&sniffed)
 	}
 
 	/// Returns `true` when `sniffed` matches this format's primary MIME or is its container parent.
 	pub fn matches_sniffed(&self, sniffed: ContentType) -> bool {
 		sniffed == self.content_type || self.content_type.is_subtype_of(sniffed)
 	}
+}
+
+pub(crate) fn matches_extension_list(file_name: &str, extensions: &[&str]) -> bool {
+	let Some(base_name) = Path::new(file_name).file_name().and_then(|n| n.to_str())
+	else {
+		return false;
+	};
+	extensions.iter().any(|ext| {
+		let suffix_len = ext.len();
+		if base_name.len() <= suffix_len + 1 {
+			return false;
+		}
+		let split_idx = base_name.len() - suffix_len;
+		if !base_name.is_char_boundary(split_idx) {
+			return false;
+		}
+		let (stem, suffix) = base_name.split_at(split_idx);
+		stem.ends_with('.') && suffix.eq_ignore_ascii_case(ext)
+	})
 }
 
 /// Object-safe combination of `Read + Seek` for upload validation.
@@ -144,16 +166,7 @@ pub trait MediaFormatHandler: Send + Sync + 'static {
 		path: &Path,
 		options: &MediaProcessorOptions,
 	) -> Result<GeneratedFileHashes, MediaProcessorError> {
-		let stump = options
-			.generate_file_hashes
-			.then(|| self.generate_stump_hash(path))
-			.transpose()?;
-		let koreader = options
-			.generate_koreader_hashes
-			.then(|| generate_koreader_hash(path).map_err(MediaProcessorError::from))
-			.transpose()?;
-
-		Ok(GeneratedFileHashes { stump, koreader })
+		generate_hashes_with(path, options, |p| self.generate_stump_hash(p))
 	}
 
 	/// Extract metadata from the media file without running a full page/hash scan.
@@ -178,6 +191,15 @@ pub trait MediaFormatHandler: Send + Sync + 'static {
 		path: &Path,
 		config: &StumpConfig,
 	) -> Result<Option<(ContentType, Vec<u8>)>, MediaProcessorError>;
+
+	/// Resolve the MIME content type of the primary cover image without reading full image bytes when avoidable.
+	fn cover_content_type(
+		&self,
+		path: &Path,
+		config: &StumpConfig,
+	) -> Result<Option<ContentType>, MediaProcessorError> {
+		Ok(self.extract_cover(path, config)?.map(|(ct, _)| ct))
+	}
 
 	/// Paged image reading capability, when the format exposes indexed visual pages.
 	fn as_paged(&self) -> Option<&dyn PagedMediaReader> {
@@ -292,10 +314,6 @@ pub struct PublicationSpineItem {
 	pub title: Option<String>,
 	pub linear: bool,
 	pub properties: Option<String>,
-	/// Size weight used for ADE/Readium position chunking (e.g., compressed ZIP entry size).
-	pub position_weight: Option<usize>,
-	/// Uncompressed/rendered byte weight used for proportional search progression.
-	pub search_weight: Option<usize>,
 }
 
 /// Resource entry inside a reflowable publication package.
@@ -409,6 +427,11 @@ pub trait OpenPublication: Send {
 		&mut self,
 		normalized_path: &str,
 	) -> Result<PublicationResourceData, ReadiumError>;
+
+	/// Optional size weight for `spine_index` used in ADE/Readium position chunking.
+	fn position_weight(&mut self, _spine_index: usize) -> Option<usize> {
+		None
+	}
 
 	/// Optional search byte weight for `spine_index` used in proportional position calculation.
 	fn search_weight(&mut self, _spine_index: usize) -> Option<usize> {

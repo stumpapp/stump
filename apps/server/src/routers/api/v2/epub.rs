@@ -160,8 +160,7 @@ async fn get_epub_manifest(
 	let path = ebook.path.clone();
 	let manifest = spawn_blocking(move || {
 		let mut publication = open_publication(FsPath::new(&path))?;
-		ReadiumManifestGenerator::new(&path, base_url)
-			.generate_manifest_from(publication.as_mut())
+		ReadiumManifestGenerator::generate_manifest_from(&base_url, publication.as_mut())
 	})
 	.await
 	.map_err(|e| APIError::InternalServerError(e.to_string()))??;
@@ -185,8 +184,7 @@ async fn get_epub_positions(
 	let path = ebook.path.clone();
 	let positions = spawn_blocking(move || {
 		let mut publication = open_publication(FsPath::new(&path))?;
-		ReadiumManifestGenerator::new(&path, base_url)
-			.generate_positions_from(publication.as_mut())
+		ReadiumManifestGenerator::generate_positions_from(&base_url, publication.as_mut())
 	})
 	.await
 	.map_err(|e| APIError::InternalServerError(e.to_string()))??;

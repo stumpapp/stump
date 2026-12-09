@@ -93,7 +93,7 @@ export function CreateServerSheet() {
 					headerLeftButton={{ type: 'dismiss' }}
 					headerRightButton={{
 						type: 'check',
-						// eslint-disable-next-line react-hooks/refs
+						// oxlint-disable-next-line react/refs
 						onPress: form.handleSubmit(onSubmit),
 					}}
 					onDidDismiss={() => {

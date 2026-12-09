@@ -8,7 +8,7 @@ To ensure nobody's time and effort is wasted, please be sure to follow the guide
 2. Create an issue (if an issue does not already exist) and express interest in working it (see the [issues](#issues) section below)
 3. Create a new feature branch **off of the `nightly` branch**. Please do not base contributions on `main`. All PRs should be made against `nightly`.
 4. Add appropiate documentation, tests, etc, if necessary.
-5. Ensure you have your code formatters properly configured (both Prettier and Rustfmt).
+5. Ensure you have your code formatters properly configured (both Oxfmt and Rustfmt).
 6. Create the PR, following the naming convention outlined at [gitmoji.dev](https://gitmoji.dev/specification) if you can, it is used for more uniform generation of release notes
 
    > :information_source: Don't stress too much about this part. Just make sure your PR name and body is descriptive and concise 🫶
@@ -27,8 +27,8 @@ I understand that LLM-assisted contributions are a reality in the open source ec
 
 1. Be transparent about it in your PR. I can usually tell, but I appreciate the transparency through an explicit disclosure in the PR body
 2. Do NOT sign commits with whatever LLM tool you used. I don't want to be forever associated with them, which a signed and merged commit would do. This is not an exception to the first point, LLM usage should still be disclosed
-2. Put in time to review the work, don't just pass it off to me without quality checks
-3. Be mindful of the implications of using these tools
+3. Put in time to review the work, don't just pass it off to me without quality checks
+4. Be mindful of the implications of using these tools
 
 If you do that, and have already burned the resources to generate the contribution, I won't just shut it down.
 

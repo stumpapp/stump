@@ -180,7 +180,7 @@ function Reader({ record, bookmarks, annotations, incognito }: ReaderProps) {
 				}
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[isStreamerInitialized],
 	)
 
@@ -370,7 +370,7 @@ function Reader({ record, bookmarks, annotations, incognito }: ReaderProps) {
 				setShowControls(false)
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[],
 	)
 

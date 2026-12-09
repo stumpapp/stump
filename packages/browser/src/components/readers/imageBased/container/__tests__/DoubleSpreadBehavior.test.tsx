@@ -1,6 +1,8 @@
 import { LocaleProvider } from '@stump/i18n'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
+import { silenceConsoleWarn } from '@/__mocks__/console'
+
 import DoubleSpreadBehavior from '../DoubleSpreadBehavior'
 
 describe('DoubleSpreadBehavior', () => {
@@ -11,18 +13,12 @@ describe('DoubleSpreadBehavior', () => {
 			</LocaleProvider>,
 		)
 
-	const originalWarn = console.warn
-	beforeAll(() => {
-		console.warn = vi.fn()
-	})
-	afterAll(() => {
-		console.warn = originalWarn
-	})
+	silenceConsoleWarn()
 
-	it('renders the localized label and options', () => {
+	it('renders the localized label and options', async () => {
 		renderSubject()
+		const select = await screen.findByRole('combobox', { name: 'Double paged' })
 
-		const select = screen.getByRole('combobox', { name: 'Double paged' })
 		expect(
 			within(select)
 				.getAllByRole('option')
@@ -30,18 +26,20 @@ describe('DoubleSpreadBehavior', () => {
 		).toEqual(['Auto', 'Always', 'Off'])
 	})
 
-	it('updates the double-page behavior', () => {
+	it('updates the double-page behavior', async () => {
 		const onChange = vi.fn()
 		renderSubject(onChange)
+		await screen.findByRole('combobox')
 
 		fireEvent.change(screen.getByRole('combobox'), { target: { value: 'always' } })
 
 		expect(onChange).toHaveBeenCalledWith('always')
 	})
 
-	it('ignores invalid double-page behavior values', () => {
+	it('ignores invalid double-page behavior values', async () => {
 		const onChange = vi.fn()
 		renderSubject(onChange)
+		await screen.findByRole('combobox')
 
 		fireEvent.change(screen.getByRole('combobox'), { target: { value: 'invalid' } })
 

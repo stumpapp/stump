@@ -97,7 +97,7 @@ export function useAutoSyncAnnotationsForActiveServer({ enabled = true }: AutoSy
 			return () => {
 				didSync.current = false
 			}
-			// eslint-disable-next-line react-hooks/exhaustive-deps
+			// oxlint-disable-next-line react/exhaustive-deps
 		}, [enabled, serverId]),
 	)
 }

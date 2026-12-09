@@ -8,17 +8,17 @@
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",
-		"lint": "eslint .",
-		"format": "eslint --fix . && prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"lint": "oxlint .",
+		"format": "oxfmt --write .",
 		"clean": "rimraf node_modules"
 	},
 	"license": "MIT",
 	"devDependencies": {
-		"typescript": "^5.4.5"
+		"typescript": "^6.0.3"
 	},
 	"dependencies": {
 		"date-fns": "^4.1.0",
-		"i18next": "^26.0.1",
+		"i18next": "^26.3.4",
 		"react": "^19.2.0",
 		"react-i18next": "^14.1.0"
 	}

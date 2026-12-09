@@ -239,7 +239,7 @@ export default function ReadiumReader({
 				store.setBookmarks(bookmarks.map(intoBookmarkRef))
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[book.ebook?.bookmarks],
 	)
 
@@ -260,7 +260,7 @@ export default function ReadiumReader({
 				})),
 			)
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[book.ebook?.annotations, highlightColor],
 	)
 
@@ -275,7 +275,7 @@ export default function ReadiumReader({
 				setLocalUri(null)
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[],
 	)
 

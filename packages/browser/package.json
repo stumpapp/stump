@@ -7,8 +7,8 @@
 	"main": "src/index.ts",
 	"scripts": {
 		"check-types": "tsc --noEmit",
-		"lint": "eslint .",
-		"format": "eslint --fix . && prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"lint": "oxlint .",
+		"format": "oxfmt --write .",
 		"test": "vitest run",
 		"clean": "rimraf node_modules"
 	},
@@ -23,8 +23,10 @@
 	"dependencies": {
 		"@dnd-kit/core": "^6.1.0",
 		"@dnd-kit/sortable": "^8.0.0",
+		"@dnd-kit/utilities": "^3.2.2",
 		"@hookform/resolvers": "^7.0.9",
 		"@panzoom/panzoom": "^4.6.0",
+		"@radix-ui/react-slot": "^1.3.3",
 		"@readium/navigator": "2.14.0",
 		"@readium/navigator-html-injectables": "2.9.2",
 		"@readium/shared": "2.8.0",
@@ -38,16 +40,17 @@
 		"@tanstack/react-virtual": "3.14.13",
 		"@tauri-apps/plugin-store": "^2.0.0",
 		"ansi-to-react": "^6.2.6",
+		"axios": "^1.16.1",
 		"class-variance-authority": "^0.7.0",
 		"clsx": "^2.1.1",
 		"colorjs.io": "^0.5.2",
+		"date-fns": "^4.1.0",
 		"framer-motion": "^10.18.0",
-		"i18next": "^26.0.1",
+		"i18next": "^26.3.4",
 		"immer": "^10.0.4",
 		"is-valid-glob": "^1.0.0",
 		"lodash": "^4.18.1",
 		"lodash.groupby": "^4.6.0",
-		"lodash.isequal": "^4.5.0",
 		"lodash.sortby": "^4.7.0",
 		"lodash.uniqby": "^4.7.0",
 		"lodash.upperfirst": "^4.3.1",
@@ -67,7 +70,7 @@
 		"react-hotkeys-hook": "^4.5.0",
 		"react-i18next": "^14.1.0",
 		"react-markdown": "^9.0.1",
-		"react-router": "^8.3.1",
+		"react-router": "^8.5.3",
 		"react-scrollbar-size": "^5.0.0",
 		"react-swipeable": "^7.0.2",
 		"react-use": "^17.6.0",
@@ -89,10 +92,12 @@
 		"zustand": "^5.0.12"
 	},
 	"devDependencies": {
+		"@graphql-codegen/cli": "^5.0.5",
 		"@testing-library/jest-dom": "^6.9.1",
 		"@testing-library/react": "^16.0.1",
 		"@testing-library/user-event": "^14.5.2",
 		"@types/is-valid-glob": "^1.0.3",
+		"@types/lodash": "^4.17.21",
 		"@types/node": "^20.12.7",
 		"@types/nprogress": "^0.2.3",
 		"@types/pluralize": "^0.0.33",
@@ -101,10 +106,11 @@
 		"@types/react-helmet": "^6.1.11",
 		"@types/react-window": "^1.8.8",
 		"@vitejs/plugin-react": "^6.1.0",
+		"@vitest/spy": "^4.1.11",
 		"cross-fetch": "^4.0.0",
 		"jsdom": "^26.0.0",
-		"typescript": "^5.4.5",
+		"typescript": "^6.0.3",
 		"vite": "^8.3.5",
-		"vitest": "^4.1.11"
+		"vitest": "^5.1.2"
 	}
 }

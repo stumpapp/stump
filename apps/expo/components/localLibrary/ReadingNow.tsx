@@ -61,7 +61,7 @@ export default function ReadingNow({ books }: Props) {
 		.activeOffsetX([-3, 3])
 		.failOffsetY([-6, 6])
 		.onUpdate(
-			// eslint-disable-next-line react-hooks/refs
+			// oxlint-disable-next-line react/refs
 			(event) => {
 				const activeAreaWidth = paginationDotsContainerWidth / totalItems
 				const index = Math.min(totalItems - 1, Math.max(0, Math.floor(event.x / activeAreaWidth)))

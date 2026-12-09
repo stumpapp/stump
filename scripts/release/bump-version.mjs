@@ -185,9 +185,9 @@ export async function setJsVersion(version) {
 	}
 
 	try {
-		await execa('yarn', ['prettier', '--write', ...TARGETS])
+		await execa('yarn', ['oxfmt', '--write', ...TARGETS])
 	} catch (err) {
-		throw new Error(`prettier failed: ${err.message}`)
+		throw new Error(`oxfmt failed: ${err.message}`)
 	}
 
 	return changes

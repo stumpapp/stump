@@ -1,6 +1,5 @@
-import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { defineConfig } from 'vite'
@@ -28,7 +27,7 @@ export default defineConfig({
 	define: {
 		pkgJson: { name, version },
 	},
-	plugins: [tailwindcss(), react(), babel({ presets: [reactCompilerPreset()] }), tsconfigPaths()],
+	plugins: [tailwindcss(), react({ compiler: true }), tsconfigPaths()],
 	publicDir: '../../../packages/browser/public',
 	root: 'src',
 	server: {

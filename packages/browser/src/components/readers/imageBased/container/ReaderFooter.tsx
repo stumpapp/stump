@@ -65,7 +65,7 @@ export default function ReaderFooter() {
 				index: currentPageSetIdx,
 			})
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 	}, [showToolBar, currentPageSetIdx])
 
 	const elapsedSeconds = timer.getCurrentTime()

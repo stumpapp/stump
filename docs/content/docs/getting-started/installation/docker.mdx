@@ -3,7 +3,7 @@ title: Docker
 description: Installing Stump using Docker
 ---
 
-import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs'
 
 <Callout type="info">
 Please ensure to adjust `PUID` and `PGID` to the user your config and data directories belong to.
@@ -12,6 +12,7 @@ You can print those by executing:
 ```bash copy
 echo -e "PUID=$(id -u)\nPGID=$(id -g)"
 ```
+
 </Callout>
 
 You have two options for spinning up a container based on your preference:
@@ -46,6 +47,7 @@ The instructions for both options are provided below
           - STUMP_CONFIG_DIR=/config
         restart: unless-stopped
     ```
+
   </Tab>
   <Tab value="CLI">
       ```bash copy
@@ -84,16 +86,8 @@ Below is a reference for some of the parameters used in this section:
 ## Start the container
 
 <Tabs items={['Compose', 'CLI']}>
-  <Tab value="Compose">
-    ```bash copy
-    docker compose up -d
-    ```
-  </Tab>
-  <Tab value="CLI">
-    ```bash copy
-    docker start stump
-    ```
-  </Tab>
+	<Tab value="Compose">```bash copy docker compose up -d ```</Tab>
+	<Tab value="CLI">```bash copy docker start stump ```</Tab>
 </Tabs>
 
 ## Update the container
@@ -101,20 +95,9 @@ Below is a reference for some of the parameters used in this section:
 When a new image is available, you can update your container using these commands:
 
 <Tabs items={['Compose', 'CLI']}>
-  <Tab value="Compose">
-    ```bash copy
-    docker compose pull stump
-    docker compose up -d
-    ```
-  </Tab>
-  <Tab value="CLI">
-    ```bash copy
-    docker pull aaronleopold/stump:latest
-    docker restart stump
-    ```
-  </Tab>
+	<Tab value="Compose">```bash copy docker compose pull stump docker compose up -d ```</Tab>
+	<Tab value="CLI">```bash copy docker pull aaronleopold/stump:latest docker restart stump ```</Tab>
 </Tabs>
-
 
 ## Monitoring
 

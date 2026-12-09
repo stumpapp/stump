@@ -85,7 +85,7 @@ export function UpdateServerSheet({ editingServer, onClose }: Props) {
 					headerLeftButton={{ type: 'dismiss' }}
 					headerRightButton={{
 						type: 'check',
-						// eslint-disable-next-line react-hooks/refs
+						// oxlint-disable-next-line react/refs
 						onPress: form.handleSubmit(onSubmit),
 						// FIXME: disabled not working or styles not right
 						disabled: editingServer ? !isUpdateReady : false,

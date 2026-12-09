@@ -8,8 +8,3 @@ target
 *.log
 *.db
 .git
-
-# ignore contents in excess directories, some are kept only so cargo 
-# doesn't yell at me
-docs
-apps/expo

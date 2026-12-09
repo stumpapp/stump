@@ -1,4 +1,4 @@
-/*  eslint-disable @typescript-eslint/no-unused-vars */
+/*  oxlint-disable no-unused-vars */
 // TODO: ^ obv remove once i build out clubs
 
 import { useSuspenseGraphQL } from '@stump/client'

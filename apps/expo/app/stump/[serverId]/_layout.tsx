@@ -64,9 +64,9 @@ function Screen() {
 	const addInstanceToCache = useCacheStore((state) => state.addSDK)
 	const removeInstanceFromCache = useCacheStore((state) => state.removeSDK)
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const [sdk, setSDK] = useState<Api | null>(() => cachedInstance.current || null)
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const [isInitiallyConnecting, setIsInitiallyConnecting] = useState(() => !cachedInstance.current)
 	const [isAutoAuthenticating, setIsAutoAuthenticating] = useState(false)
 	const [retryCounter, setRetryCounter] = useState(0)
@@ -169,7 +169,7 @@ function Screen() {
 
 			fetchUser()
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[sdk, user, serverId],
 	)
 
@@ -288,7 +288,7 @@ function Screen() {
 		throw fatalError
 	}
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	if (!isServerAccessible.current) {
 		return <ServerConnectFailed onRetry={onResetState} />
 	}

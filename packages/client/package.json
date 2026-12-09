@@ -8,8 +8,8 @@
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",
-		"lint": "eslint .",
-		"format": "eslint --fix . && prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"lint": "oxlint .",
+		"format": "oxfmt --write .",
 		"test": "vitest run",
 		"clean": "yarn exec rimraf node_modules"
 	},
@@ -17,19 +17,20 @@
 		"@stump/sdk": "*",
 		"@tanstack/react-query": "^5.101.0",
 		"axios": "^1.16.1",
+		"colorjs.io": "^0.5.2",
 		"deep-equal": "^2.2.3",
 		"immer": "^10.0.4",
 		"react-use-websocket": "^4.8.1",
 		"ts-pattern": "^5.7.0",
+		"zod": "^4.6.7",
 		"zustand": "^5.0.12"
 	},
 	"devDependencies": {
 		"@types/deep-equal": "^1.0.4",
 		"@types/node": "^20.12.7",
 		"@types/react": "^19.0.0",
-		"prettier": "^3.2.5",
-		"typescript": "^5.4.5",
-		"vitest": "^4.1.11"
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
 	},
 	"peerDependencies": {
 		"react": "^19.0.0"

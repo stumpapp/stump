@@ -49,7 +49,7 @@ export function Accordions({
 			onValueChange={setValue}
 			collapsible={type === 'single' ? true : undefined}
 			className={cn(
-				'divide-fd-border rounded-lg bg-fd-card divide-y overflow-hidden border',
+				'divide-fd-border bg-fd-card divide-y overflow-hidden rounded-lg border',
 				className,
 			)}
 			{...props}

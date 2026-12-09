@@ -4,6 +4,7 @@ import { AuthUser } from '@stump/sdk'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
+import { silenceConsoleError } from '@/__mocks__/console'
 import { useAppContext } from '@/context'
 
 import APIKeyInspector from '../APIKeyInspector'
@@ -54,6 +55,8 @@ const Subject = ({ apiKey }: SubjectProps) => {
 }
 
 describe('APIKeyInspector', () => {
+	silenceConsoleError()
+
 	beforeEach(() => {
 		vi.clearAllMocks()
 		vi.mocked(useAppContext).mockReturnValue(useAppContextRet)

@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url'
+
 import react from '@vitejs/plugin-react'
-import path from 'path'
 import { defineConfig } from 'vitest/config'
 
 // TODO: lots of warnings running vitetest, i just need to upgrade vite but
@@ -8,8 +9,9 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
 	plugins: [react()],
 	resolve: {
+		dedupe: ['react-router'],
 		alias: {
-			'@': path.resolve(__dirname, './src'),
+			'@': fileURLToPath(new URL('./src', import.meta.url)),
 		},
 	},
 	test: {

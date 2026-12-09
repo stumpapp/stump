@@ -19,7 +19,7 @@ const wordVariants = {
 		transition: {
 			duration: 0.7,
 			delay: i * 0.12,
-			ease: [0.33, 1, 0.68, 1],
+			ease: [0.33, 1, 0.68, 1] as const,
 		},
 	}),
 }
@@ -37,7 +37,7 @@ const descriptionVariants = {
 		transition: {
 			duration: 0.7,
 			delay: 0.7,
-			ease: [0.33, 1, 0.68, 1],
+			ease: [0.33, 1, 0.68, 1] as const,
 		},
 	},
 }
@@ -55,7 +55,7 @@ const buttonVariants = {
 		transition: {
 			duration: 0.7,
 			delay,
-			ease: [0.33, 1, 0.68, 1],
+			ease: [0.33, 1, 0.68, 1] as const,
 		},
 	}),
 }
@@ -73,7 +73,7 @@ const imageVariants = {
 		transition: {
 			duration: 1.0,
 			delay: 2.4,
-			ease: [0.33, 1, 0.68, 1],
+			ease: [0.33, 1, 0.68, 1] as const,
 		},
 	},
 }

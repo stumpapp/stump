@@ -66,7 +66,7 @@ export default function ImageBasedReader({ initialPage, onPastEndReached }: Prop
 				flashListRef?.current?.scrollToIndex({ index: scrollTo, animated: false })
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[deviceOrientationChanged, doublePageBehaviorChanged],
 	)
 
@@ -102,12 +102,12 @@ export default function ImageBasedReader({ initialPage, onPastEndReached }: Prop
 			const isTargetPastEnd = targetContentOffset.x + layoutMeasurement.width > contentSize.width
 
 			if (isPastEnd && isTargetPastEnd) {
-				// eslint-disable-next-line react-hooks/immutability
+				// oxlint-disable-next-line react/immutability
 				didCallEndReached.current = true
 				onPastEndReached?.()
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[],
 	)
 

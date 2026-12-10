@@ -63,5 +63,6 @@ jobs:
           tags: 'nightly'
           build-channel: 'nightly'
           push: ${{ env.PUSH }}
-          archs: ${{ env.ARCHS }}
+          # archs: ${{ env.ARCHS }}
+          archs: 'arm64,amd64'
           discord-webhook: ${{ secrets.DISCORD_WEBHOOK }}

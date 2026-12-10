@@ -100,9 +100,10 @@ impl Series {
 			return Ok(None);
 		}
 
+		let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
-		let model = media::ModelWithMetadata::find()
+		let model = media::ModelWithMetadata::find_for_user(user)
 			.filter(media::Column::SeriesId.eq(self.model.id.clone()))
 			.filter(media::Column::IsOneshot.eq(true))
 			.into_model::<media::ModelWithMetadata>()

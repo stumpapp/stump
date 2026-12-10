@@ -234,9 +234,10 @@ impl Library {
 		#[graphql(default, validator(minimum = 1))] take: Option<u64>,
 		#[graphql(default, validator(minimum = 0))] skip: Option<u64>,
 	) -> Result<Vec<Series>> {
+		let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
-		let models = series::ModelWithMetadata::find()
+		let models = series::ModelWithMetadata::find_for_user(user)
 			.filter(series::Column::LibraryId.eq(Some(self.model.id.clone())))
 			// TODO: Consider allowing custom ordering?
 			.order_by_asc(series::Column::Name)

@@ -6,12 +6,13 @@ use models::{
 	entity::{library, media, media_analysis, media_metadata, reading_session, tag},
 	services::reading_timeline::sessions_with_events,
 	shared::{
-		analysis::MediaAnalysisData, enums::SeriesKind, image::ImageRef,
-		ordering::OrderDirection,
+		analysis::MediaAnalysisData, enums::SeriesKind, format::FormatCapabilities,
+		image::ImageRef, ordering::OrderDirection,
 	},
 };
 use num_traits::cast::ToPrimitive;
 use sea_orm::{ExprTrait, FromQueryResult, QueryOrder, QuerySelect, prelude::*};
+use stump_core::media::format::capabilities_for_extension;
 
 use crate::{
 	data::{AuthContext, CoreContext, ServiceContext},
@@ -69,9 +70,14 @@ impl Media {
 
 #[ComplexObject]
 impl Media {
-	/// If the media is an epub, this will return the parsed epub data from the file
+	/// Capability flags describing supported reader engines, progress, thumbnails, and features
+	async fn capabilities(&self) -> FormatCapabilities {
+		capabilities_for_extension(&self.model.extension)
+	}
+
+	/// If the media supports Readium publications, return the parsed publication outline
 	async fn ebook(&self) -> Result<Option<Epub>> {
-		if self.model.extension.to_lowercase() != "epub" {
+		if !capabilities_for_extension(&self.model.extension).supports_readium {
 			return Ok(None);
 		}
 
@@ -80,7 +86,7 @@ impl Media {
 			path: self.model.path.clone(),
 		};
 
-		Epub::try_from(model).map(Some)
+		Epub::load_for_media(model).await.map(Some)
 	}
 
 	/// Whether the media is marked as a favorite by the current user

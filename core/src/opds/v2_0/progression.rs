@@ -1,4 +1,4 @@
-use crate::CoreResult;
+use crate::{CoreResult, media::format::capabilities_for_extension};
 
 use super::{entity::OPDSProgressionEntity, utils::default_now};
 use chrono::{DateTime, FixedOffset};
@@ -48,7 +48,7 @@ impl OPDSProgression {
 		let percentage_completed = data.session.end_percentage.and_then(|d| d.to_f64());
 
 		let (title, progression, references) =
-			if data.book.extension.eq_ignore_ascii_case("epub") {
+			if capabilities_for_extension(&data.book.extension).supports_readium {
 				OPDSProgressionFields::epub(
 					data.session.end_locator.as_ref(),
 					percentage_completed,

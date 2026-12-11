@@ -23,7 +23,7 @@ use crate::{
 	},
 	object::{
 		bookmark::Bookmark, media::Media, media_annotation::MediaAnnotation,
-		reading_timeline::SessionEvent,
+		reading_timeline::SessionEvent, readium_extension_condition,
 	},
 };
 
@@ -142,17 +142,19 @@ impl ReadingSession {
 	async fn chapters_read(&self, ctx: &Context<'_>) -> Result<Vec<String>> {
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
+		let ext_condition = readium_extension_condition();
+
 		let selection = media::Entity::find_by_id(self.model.media_id.clone())
 			.select_only()
 			.columns(MediaIdentSelect::columns())
-			.filter(media::Column::Extension.like("epub"))
+			.filter(ext_condition)
 			.into_model::<MediaIdentSelect>()
 			.one(conn)
 			.await?;
 		let Some(book) = selection else {
 			tracing::debug!(
 				?self.model.media_id,
-				"book is not an epub so skipping chapters_read computation"
+				"book is not a Readium publication so skipping chapters_read computation"
 			);
 			return Ok(vec![]);
 		};

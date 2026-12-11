@@ -105,15 +105,8 @@ impl PathUtils for Path {
 		file_name.starts_with('.')
 	}
 
-	// TODO(327): Remove infer usage
-	/// Returns true if the file is a supported media file. This is a strict check when
-	/// infer can determine the file type, and a loose extension-based check when infer cannot.
 	fn is_supported(&self) -> bool {
-		let content_type = ContentType::from_path(self);
-		content_type.is_zip()
-			|| content_type.is_rar()
-			|| content_type.is_epub()
-			|| content_type == ContentType::PDF
+		crate::media::format::is_supported_path(self)
 	}
 
 	/// Returns true when the scanner should not persist the file to the database.

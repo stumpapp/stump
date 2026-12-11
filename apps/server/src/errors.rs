@@ -212,9 +212,7 @@ impl From<EpubSearchError> for APIError {
 			| EpubSearchError::InvalidCursor
 			| EpubSearchError::InvalidLimit { .. } => APIError::BadRequest(error.to_string()),
 			EpubSearchError::Cancelled => APIError::CancelledRequest,
-			EpubSearchError::File(error) => {
-				APIError::InternalServerError(error.to_string())
-			},
+			EpubSearchError::File(error) => APIError::from(error),
 		}
 	}
 }
@@ -249,7 +247,16 @@ impl From<MediaProcessorError> for APIError {
 
 impl From<ReadiumError> for APIError {
 	fn from(error: ReadiumError) -> APIError {
-		APIError::InternalServerError(error.to_string())
+		match error {
+			ReadiumError::ResourceNotFound(msg) => APIError::NotFound(msg),
+			ReadiumError::Io(ref io_err)
+				if io_err.kind() == std::io::ErrorKind::NotFound =>
+			{
+				APIError::NotFound(error.to_string())
+			},
+			ReadiumError::UnsupportedFormat(msg) => APIError::BadRequest(msg),
+			_ => APIError::InternalServerError(error.to_string()),
+		}
 	}
 }
 
@@ -410,5 +417,20 @@ mod tests {
 		let error =
 			APIError::from(MediaProcessorError::EpubRead("broken epub".to_string()));
 		assert_eq!(error.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+	}
+
+	#[test]
+	fn test_readium_resource_not_found_is_not_found() {
+		let error = APIError::from(ReadiumError::ResourceNotFound(
+			"OEBPS/missing.xhtml".to_string(),
+		));
+		assert_eq!(error.status_code(), StatusCode::NOT_FOUND);
+	}
+
+	#[test]
+	fn test_readium_unsupported_format_is_bad_request() {
+		let error =
+			APIError::from(ReadiumError::UnsupportedFormat("CBZ / ZIP".to_string()));
+		assert_eq!(error.status_code(), StatusCode::BAD_REQUEST);
 	}
 }

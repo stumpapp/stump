@@ -16,7 +16,6 @@ base64.workspace = true
 chrono.workspace = true
 clap.workspace = true
 croner.workspace = true
-epub.workspace = true
 
 filter-gen = { path = "../macros/filter-gen" }
 futures-util.workspace = true

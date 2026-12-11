@@ -5,7 +5,7 @@ use sea_orm::{QuerySelect, prelude::*};
 use stump_core::readium::ReadiumManifestGenerator;
 use tokio::task::spawn_blocking;
 
-use crate::data::CoreContext;
+use crate::{data::CoreContext, object::readium_extension_condition};
 
 /// the current reading position for a book, derived from the latest session
 /// with the highest `readthrough_number`
@@ -50,10 +50,12 @@ impl ResumeReadingCursor {
 
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
+		let ext_condition = readium_extension_condition();
+
 		let Some(book) = media::Entity::find_by_id(self.media_id.clone())
 			.select_only()
 			.columns(media::MediaIdentSelect::columns())
-			.filter(media::Column::Extension.like("epub"))
+			.filter(ext_condition)
 			.into_model::<media::MediaIdentSelect>()
 			.one(conn)
 			.await?

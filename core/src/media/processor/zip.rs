@@ -9,14 +9,11 @@ use std::{
 use zip::ZipArchive;
 
 use crate::{
-	fs_utils::{
-		ContentType, FileParts, PathUtils,
-		hash::{self, generate_koreader_hash},
-	},
+	fs_utils::{ContentType, FileParts, PathUtils, hash},
 	media::{
 		processor::{
-			AnalyzedPage, GeneratedFileHashes, MediaProcessor, MediaProcessorOptions,
-			ProcessedMediaFile, error::MediaProcessorError,
+			AnalyzedPage, MediaProcessorOptions, ProcessedMediaFile,
+			error::MediaProcessorError, generate_hashes_with,
 		},
 		utils::sort_file_names,
 	},
@@ -25,8 +22,11 @@ use crate::{
 
 pub struct ZipProcessor;
 
-impl MediaProcessor for ZipProcessor {
-	fn generate_stump_hash(&self, path: &Path) -> Result<String, MediaProcessorError> {
+impl ZipProcessor {
+	pub(crate) fn generate_stump_hash(
+		&self,
+		path: &Path,
+	) -> Result<String, MediaProcessorError> {
 		let zip_file = File::open(path)?;
 		let mut archive = ZipArchive::new(zip_file)?;
 
@@ -45,31 +45,7 @@ impl MediaProcessor for ZipProcessor {
 		Ok(hash::generate(path, sample_size)?)
 	}
 
-	fn generate_hashes(
-		&self,
-		path: &Path,
-		MediaProcessorOptions {
-			generate_file_hashes,
-			generate_koreader_hashes,
-			..
-		}: MediaProcessorOptions,
-	) -> Result<GeneratedFileHashes, MediaProcessorError> {
-		let stump_hash = generate_file_hashes
-			.then(|| self.generate_stump_hash(path))
-			.transpose()?;
-		// TODO(koreader): should confirm whether we care about generating for
-		// zip files, or just keep it for epubs
-		let koreader_hash = generate_koreader_hashes
-			.then(|| generate_koreader_hash(path))
-			.transpose()?;
-
-		Ok(GeneratedFileHashes {
-			stump: stump_hash,
-			koreader: koreader_hash,
-		})
-	}
-
-	fn process_metadata(
+	pub(crate) fn process_metadata(
 		&self,
 		path: &Path,
 		organization_mode: OrganizationMode,
@@ -117,14 +93,15 @@ impl MediaProcessor for ZipProcessor {
 		Ok(None)
 	}
 
-	fn process(
+	pub(crate) fn process(
 		&self,
 		path: &Path,
 		options: MediaProcessorOptions,
 	) -> Result<ProcessedMediaFile, MediaProcessorError> {
 		let process_metadata = options.process_metadata;
 		let organization_mode = options.organization_mode;
-		let hashes = self.generate_hashes(path, options)?;
+		let hashes =
+			generate_hashes_with(path, &options, |p| self.generate_stump_hash(p))?;
 		let mut metadata = None;
 		let mut pages = 0;
 
@@ -176,7 +153,7 @@ impl MediaProcessor for ZipProcessor {
 		})
 	}
 
-	fn get_page(
+	pub(crate) fn get_page(
 		&self,
 		path: &Path,
 		page: i32,
@@ -231,7 +208,7 @@ impl MediaProcessor for ZipProcessor {
 		Err(MediaProcessorError::PageNotFound)
 	}
 
-	fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
+	pub(crate) fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
 		let zip_file = File::open(path)?;
 
 		let mut archive = ZipArchive::new(&zip_file)?;
@@ -260,7 +237,7 @@ impl MediaProcessor for ZipProcessor {
 		Ok(pages)
 	}
 
-	fn get_page_content_types(
+	pub(crate) fn get_page_content_types(
 		&self,
 		path: &Path,
 		pages: Vec<i32>,
@@ -313,7 +290,7 @@ impl MediaProcessor for ZipProcessor {
 		Ok(content_types)
 	}
 
-	fn analyze_page(
+	pub(crate) fn analyze_page(
 		&self,
 		path: &Path,
 		page: i32,

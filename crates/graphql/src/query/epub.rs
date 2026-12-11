@@ -22,7 +22,7 @@ impl EpubQuery {
 			.await?
 			.ok_or("Media not found")?;
 
-		Epub::try_from(model)
+		Epub::load_for_media(model).await
 	}
 
 	/// Get all bookmarks for a single epub by its media ID

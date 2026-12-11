@@ -19,10 +19,9 @@ use models::{
 use sea_orm::{ExprTrait, QueryOrder, QuerySelect, QueryTrait, prelude::*};
 use serde::{Deserialize, Serialize};
 use stump_core::{
-	config::StumpConfig,
 	fs_utils::ContentType,
 	image::{GenericImageProcessor, ImageProcessor},
-	media::processor::get_page,
+	media::processor::{extract_cover, get_page},
 	opds::{
 		v1_2::{
 			entry::{IntoOPDSEntry, OPDSEntryBuilder, OpdsEntry},
@@ -905,13 +904,10 @@ async fn get_book_thumbnail(
 		.await?
 		.ok_or(APIError::NotFound("Book not found".to_string()))?;
 
-	let adjusted_config = StumpConfig {
-		pdf_prerender_range: 0, // Disable PDF prerendering for thumbnails since we only need the first page
-		..ctx.config.as_ref().clone()
-	};
-
 	let (content_type, image_buffer) =
-		get_page(PathBuf::from(book.path), 1, &adjusted_config).await?;
+		extract_cover(PathBuf::from(book.path), ctx.config.as_ref())
+			.await?
+			.ok_or_else(|| APIError::NotFound("No cover available".to_string()))?;
 
 	handle_opds_image_response(content_type, image_buffer)
 }

@@ -389,7 +389,7 @@
 					},
 					"koreaderHashes": {
 						"label": "Empreintes compatibles avec KoReader",
-						"description": "Si vous utilisez KoReader, générez des empreintes supplémentaires dans le format qu’il attend"
+						"description": "Si vous utilisez KoReader, génère des empreintes supplémentaires dans le format qu’il attend"
 					}
 				},
 				"organization": {
@@ -405,7 +405,16 @@
 							"label": "Séries récursives"
 						}
 					},
-					"description": "Ceci indiquera à Stump comment interpréter votre bibliothèque lors des analyses. Ces paramètres ne pourront pas être modifiés ultérieurement"
+					"description": "Ceci indiquera à Stump comment interpréter votre bibliothèque lors des analyses. Ces paramètres ne pourront pas être modifiés ultérieurement",
+					"mode": {
+						"label": "Mode",
+						"filesystem": {
+							"label": "Système de fichiers"
+						},
+						"metadata": {
+							"label": "Métadonnées"
+						}
+					}
 				},
 				"viewOptions": {
 					"defaultTab": {
@@ -2755,7 +2764,7 @@
 			"path": "Chemin",
 			"progress": "Progression",
 			"publication": "Publication",
-			"read": "Lu",
+			"read": "Lire",
 			"readAgain": "Relire",
 			"readTime": "Temps de lecture",
 			"reading": "En lecture",
@@ -3659,7 +3668,8 @@
 						"minimumValue": "Doit être d’au moins 1 seconde",
 						"integer": "Doit être un nombre entier"
 					}
-				}
+				},
+				"disableProgressTracking": "Désactiver le suivi de progression"
 			},
 			"stump": {
 				"label": "Stump",

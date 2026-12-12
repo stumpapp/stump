@@ -5,15 +5,16 @@ import { useFormContext, useWatch } from 'react-hook-form'
 
 import { useTranslate } from '@/hooks/useTranslate'
 
+import { CreateOrUpdateLibrarySchema } from '../schema'
+
 export default function DefaultLibraryView() {
-	const form = useFormContext()
+	const form = useFormContext<CreateOrUpdateLibrarySchema>()
 	const { t } = useTranslate()
 
-	const [viewMode, hideSeriesView, skipBookOverview]: [LibraryViewMode, boolean, boolean] =
-		useWatch({
-			control: form.control,
-			name: ['defaultLibraryViewMode', 'hideSeriesView', 'skipBookOverview'],
-		})
+	const [viewMode, hideSeriesView, skipBookOverview, excludeFromCuration] = useWatch({
+		control: form.control,
+		name: ['defaultLibraryViewMode', 'hideSeriesView', 'skipBookOverview', 'excludeFromCuration'],
+	})
 
 	const handleViewModeChange = useCallback(
 		(mode: LibraryViewMode) => {
@@ -35,6 +36,11 @@ export default function DefaultLibraryView() {
 		},
 		[form],
 	)
+
+	const handleExcludeFromCurationChange = (checked: boolean) => {
+		form.setValue('excludeFromCuration', checked)
+	}
+	// TODO: move this before merge, just lazy rn
 
 	useEffect(() => {
 		if (hideSeriesView && viewMode === LibraryViewMode.Series) {
@@ -80,6 +86,16 @@ export default function DefaultLibraryView() {
 				description={t(getKey('skipBookOverview.description'))}
 			>
 				<RawSwitch checked={skipBookOverview} onCheckedChange={handleSkipBookOverviewChange} />
+			</NewCard.Row>
+
+			<NewCard.Row
+				label={t(getKey('excludeFromCuration.label'))}
+				description={t(getKey('excludeFromCuration.description'))}
+			>
+				<RawSwitch
+					checked={excludeFromCuration}
+					onCheckedChange={handleExcludeFromCurationChange}
+				/>
 			</NewCard.Row>
 		</NewCard>
 	)

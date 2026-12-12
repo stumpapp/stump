@@ -181,6 +181,7 @@ pub struct Library {
 	pub id: Option<String>,
 	pub name: Option<String>,
 	pub path: Option<String>,
+	pub exclude_from_curation: Option<bool>,
 }
 
 impl Library {
@@ -198,6 +199,9 @@ impl Library {
 
 		let config = library_config::ActiveModel {
 			library_id: sea_orm::Set(Some(id.clone())),
+			exclude_from_curation: sea_orm::Set(
+				self.exclude_from_curation.unwrap_or(false),
+			),
 			..Default::default()
 		}
 		.insert(db)

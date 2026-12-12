@@ -133,3 +133,29 @@ pub async fn latest_finished_session_for_book(
 		.expect("db error")
 		.expect("finished session should exist")
 }
+
+pub async fn start_active_paged_session(app: &TestApp, book_id: &str, page: i32) {
+	update_progress(
+		app,
+		book_id,
+		MediaProgressInput::Paged(PagedProgressInput {
+			page,
+			elapsed_seconds_delta: Some(300),
+			..Default::default()
+		}),
+	)
+	.await;
+}
+
+pub async fn finish_paged_book(app: &TestApp, book_id: &str) {
+	update_progress(
+		app,
+		book_id,
+		MediaProgressInput::Paged(PagedProgressInput {
+			page: 100,
+			elapsed_seconds_delta: Some(300),
+			..Default::default()
+		}),
+	)
+	.await;
+}

@@ -1,4 +1,10 @@
-use crate::{entity::age_restriction, shared::image::ImageMetadata};
+use crate::{
+	entity::{
+		age_restriction,
+		library_config::{self, CuratableSelect},
+	},
+	shared::image::ImageMetadata,
+};
 use async_graphql::SimpleObject;
 use async_trait::async_trait;
 use chrono::Utc;
@@ -416,6 +422,14 @@ impl ActiveModelBehavior for ActiveModel {
 		}
 
 		Ok(self)
+	}
+}
+
+impl CuratableSelect for Select<Entity> {
+	fn curatable_content_only(self) -> Self {
+		self.filter(Column::LibraryId.not_in_subquery(
+			library_config::Entity::curation_excluded_library_ids_query(),
+		))
 	}
 }
 

@@ -1240,6 +1240,11 @@ export type LibraryConfig = {
   defaultReadingDir: ReadingDirection;
   defaultReadingImageScaleFit: ReadingImageScaleFit;
   defaultReadingMode: ReadingMode;
+  /**
+   * if true, will not have its content present in certain curated views (e.g., continue reading,
+   * recently added, etc)
+   */
+  excludeFromCuration: Scalars['Boolean']['output'];
   generateFileHashes: Scalars['Boolean']['output'];
   generateKoreaderHashes: Scalars['Boolean']['output'];
   hardDeleteConversions: Scalars['Boolean']['output'];
@@ -1268,6 +1273,7 @@ export type LibraryConfigInput = {
   defaultReadingDir: ReadingDirection;
   defaultReadingImageScaleFit: ReadingImageScaleFit;
   defaultReadingMode: ReadingMode;
+  excludeFromCuration: Scalars['Boolean']['input'];
   generateFileHashes: Scalars['Boolean']['input'];
   generateKoreaderHashes: Scalars['Boolean']['input'];
   hardDeleteConversions: Scalars['Boolean']['input'];
@@ -3492,6 +3498,7 @@ export type PatchLibraryConfigInput = {
   defaultReadingDir?: InputMaybe<ReadingDirection>;
   defaultReadingImageScaleFit?: InputMaybe<ReadingImageScaleFit>;
   defaultReadingMode?: InputMaybe<ReadingMode>;
+  excludeFromCuration?: InputMaybe<Scalars['Boolean']['input']>;
   generateFileHashes?: InputMaybe<Scalars['Boolean']['input']>;
   generateKoreaderHashes?: InputMaybe<Scalars['Boolean']['input']>;
   hardDeleteConversions?: InputMaybe<Scalars['Boolean']['input']>;
@@ -6965,7 +6972,7 @@ export type LibrarySeriesGridQueryVariables = Exact<{
 
 export type LibrarySeriesGridQuery = { __typename?: 'Query', series: { __typename?: 'PaginatedSeriesResponse', nodes: Array<{ __typename?: 'Series', id: string, thumbnail: { __typename?: 'ImageRef', url: string } }>, pageInfo: { __typename: 'CursorPaginationInfo', currentCursor?: string | null, nextCursor?: string | null, limit: number } | { __typename: 'OffsetPaginationInfo' } } };
 
-export type LibrarySettingsConfigFragment = { __typename?: 'Library', config: { __typename?: 'LibraryConfig', id: number, convertRarToZip: boolean, hardDeleteConversions: boolean, defaultReadingDir: ReadingDirection, defaultReadingMode: ReadingMode, defaultReadingImageScaleFit: ReadingImageScaleFit, defaultLibraryViewMode: LibraryViewMode, hideSeriesView: boolean, skipBookOverview: boolean, generateFileHashes: boolean, generateKoreaderHashes: boolean, processMetadata: boolean, watch: boolean, libraryPattern: LibraryPattern, organizationMode: OrganizationMode, libraryType: LibraryType, processThumbnailColorsEvenWithoutConfig: boolean, ignoreRules?: Array<string> | null, oneshotsDirectory?: string | null, thumbnailConfig?: { __typename: 'ImageProcessorOptions', format: SupportedImageFormat, quality?: number | null, page?: number | null, resizeMethod?: { __typename: 'ExactDimensionResize', width: number, height: number } | { __typename: 'FitWithinResize' } | { __typename: 'ScaleEvenlyByFactor', factor: any } | { __typename: 'ScaledDimensionResize', dimension: Dimension, size: number } | null } | null } } & { ' $fragmentName'?: 'LibrarySettingsConfigFragment' };
+export type LibrarySettingsConfigFragment = { __typename?: 'Library', config: { __typename?: 'LibraryConfig', id: number, convertRarToZip: boolean, hardDeleteConversions: boolean, defaultReadingDir: ReadingDirection, defaultReadingMode: ReadingMode, defaultReadingImageScaleFit: ReadingImageScaleFit, defaultLibraryViewMode: LibraryViewMode, hideSeriesView: boolean, skipBookOverview: boolean, excludeFromCuration: boolean, generateFileHashes: boolean, generateKoreaderHashes: boolean, processMetadata: boolean, watch: boolean, libraryPattern: LibraryPattern, organizationMode: OrganizationMode, libraryType: LibraryType, processThumbnailColorsEvenWithoutConfig: boolean, ignoreRules?: Array<string> | null, oneshotsDirectory?: string | null, thumbnailConfig?: { __typename: 'ImageProcessorOptions', format: SupportedImageFormat, quality?: number | null, page?: number | null, resizeMethod?: { __typename: 'ExactDimensionResize', width: number, height: number } | { __typename: 'FitWithinResize' } | { __typename: 'ScaleEvenlyByFactor', factor: any } | { __typename: 'ScaledDimensionResize', dimension: Dimension, size: number } | null } | null } } & { ' $fragmentName'?: 'LibrarySettingsConfigFragment' };
 
 export type LibrarySettingsRouterEditLibraryMutationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -9224,6 +9231,7 @@ export const LibrarySettingsConfigFragmentDoc = new TypedDocumentString(`
     defaultLibraryViewMode
     hideSeriesView
     skipBookOverview
+    excludeFromCuration
     generateFileHashes
     generateKoreaderHashes
     processMetadata
@@ -14444,6 +14452,7 @@ export const LibraryLayoutDocument = new TypedDocumentString(`
     defaultLibraryViewMode
     hideSeriesView
     skipBookOverview
+    excludeFromCuration
     generateFileHashes
     generateKoreaderHashes
     processMetadata

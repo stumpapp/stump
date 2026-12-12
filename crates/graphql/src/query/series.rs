@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use async_graphql::{Context, ID, Object, Result};
 use models::{
-	entity::series,
+	entity::{library_config::CuratableSelect, series},
 	shared::alphabet::{AvailableAlphabet, EntityLetter},
 };
 use sea_orm::{FromQueryResult, QueryOrder, QuerySelect, prelude::*};
@@ -172,13 +172,15 @@ impl SeriesQuery {
 		let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
-		let query = series::ModelWithMetadata::find_for_user(user);
+		let query =
+			series::ModelWithMetadata::find_for_user(user).curatable_content_only();
 
 		match pagination.resolve() {
 			Pagination::Cursor(info) => {
 				let mut cursor = query.cursor_by(series::Column::CreatedAt);
 				if let Some(ref id) = info.after {
 					let series = series::Entity::find_for_user(user)
+						.curatable_content_only()
 						.select_only()
 						.column(series::Column::CreatedAt)
 						.filter(series::Column::Id.eq(id.clone()))

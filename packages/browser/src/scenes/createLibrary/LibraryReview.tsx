@@ -172,6 +172,15 @@ export default function LibraryReview() {
 							: translate('shared.common.no')
 					}
 				/>
+
+				<ReviewItem
+					label={t(getLabelKey('excludeFromCuration'))}
+					value={
+						state.excludeFromCuration
+							? translate('shared.common.yes')
+							: translate('shared.common.no')
+					}
+				/>
 			</ReviewSection>
 
 			<ReviewSection stepIndex={2}>{renderThumbnailSettings()}</ReviewSection>

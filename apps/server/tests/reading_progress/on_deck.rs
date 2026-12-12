@@ -1,11 +1,12 @@
 use crate::common::{
 	TestApp,
-	book::{latest_finished_session_for_book, update_progress},
+	book::{
+		finish_paged_book, latest_finished_session_for_book, start_active_paged_session,
+	},
 	series::setup_single_series_with_n_books,
 };
 
 use chrono::{Duration, Utc};
-use graphql::input::media::{MediaProgressInput, PagedProgressInput};
 use models::entity::reading_session;
 use sea_orm::prelude::*;
 use tests::fake_data;
@@ -81,32 +82,6 @@ async fn fetch_on_deck_ids(app: &TestApp) -> Vec<String> {
 		.collect()
 }
 
-async fn start_active_session(app: &TestApp, book_id: &str, page: i32) {
-	update_progress(
-		app,
-		book_id,
-		MediaProgressInput::Paged(PagedProgressInput {
-			page,
-			elapsed_seconds_delta: Some(300),
-			..Default::default()
-		}),
-	)
-	.await;
-}
-
-async fn finish_book(app: &TestApp, book_id: &str) {
-	update_progress(
-		app,
-		book_id,
-		MediaProgressInput::Paged(PagedProgressInput {
-			page: 100,
-			elapsed_seconds_delta: Some(300),
-			..Default::default()
-		}),
-	)
-	.await;
-}
-
 async fn set_finished_timestamp(
 	app: &TestApp,
 	book_id: &str,
@@ -136,8 +111,8 @@ async fn test_nothing_on_deck() {
 async fn test_one_books_on_deck() {
 	let app = setup().await;
 
-	finish_book(&app, "black_science_1").await;
-	finish_book(&app, "invincible_1").await;
+	finish_paged_book(&app, "black_science_1").await;
+	finish_paged_book(&app, "invincible_1").await;
 
 	let newer = Utc::now();
 	let older = newer - Duration::minutes(20);
@@ -158,10 +133,10 @@ async fn test_one_books_on_deck() {
 async fn test_ignore_series_with_active_book() {
 	let app = setup().await;
 
-	finish_book(&app, "invincible_1").await;
-	finish_book(&app, "black_science_1").await;
+	finish_paged_book(&app, "invincible_1").await;
+	finish_paged_book(&app, "black_science_1").await;
 
-	start_active_session(&app, "black_science_2", 10).await;
+	start_active_paged_session(&app, "black_science_2", 10).await;
 
 	let ids = fetch_on_deck_ids(&app).await;
 

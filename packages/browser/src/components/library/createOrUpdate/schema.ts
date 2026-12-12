@@ -156,6 +156,7 @@ const buildBaseSchema = (
 		defaultLibraryViewMode: z.enum(LibraryViewMode),
 		hideSeriesView: z.boolean(),
 		skipBookOverview: z.boolean(),
+		excludeFromCuration: z.boolean(),
 		name: z
 			.string()
 			.min(1, { message: 'Library name is required' })
@@ -238,6 +239,7 @@ export const buildReadingDefaultsSchema = (library?: Library) =>
 		defaultLibraryViewMode: true,
 		hideSeriesView: true,
 		skipBookOverview: true,
+		excludeFromCuration: true,
 	})
 
 export type CreateOrUpdateLibrarySchema = z.infer<ReturnType<typeof buildSchema>>
@@ -257,6 +259,7 @@ export const formDefaults = (
 	defaultLibraryViewMode: library?.config.defaultLibraryViewMode || LibraryViewMode.Series,
 	hideSeriesView: library?.config.hideSeriesView ?? false,
 	skipBookOverview: library?.config.skipBookOverview ?? false,
+	excludeFromCuration: library?.config.excludeFromCuration ?? false,
 	description: library?.description,
 	generateFileHashes: library?.config.generateFileHashes ?? false,
 	generateKoreaderHashes: library?.config.generateKoreaderHashes ?? false,

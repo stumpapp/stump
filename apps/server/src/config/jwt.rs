@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
-use models::entity::{refresh_token, server_config};
+use models::entity::{refresh_token, server_config, user};
 use sea_orm::{ActiveValue, IntoActiveModel, QuerySelect, prelude::*};
 use serde::{Deserialize, Serialize};
 use stump_core::config::StumpConfig;
@@ -224,20 +224,43 @@ pub(crate) async fn exchange_refresh_token(
 	jti: &str,
 	state: AppState,
 ) -> APIResult<JwtTokenPair> {
+	let conn = state.conn.as_ref();
 	let refresh_token = refresh_token::Entity::find()
 		.filter(refresh_token::Column::Id.eq(jti))
-		.one(state.conn.as_ref())
+		.one(conn)
 		.await?
 		.ok_or(APIError::Unauthorized)?;
 
 	if refresh_token.expires_at < Utc::now() {
 		let active_model = refresh_token.into_active_model();
-		let _ = active_model.delete(state.conn.as_ref()).await;
+		let _ = active_model.delete(conn).await;
 		return Err(APIError::Unauthorized);
 	}
 
-	let user_id = &refresh_token.user_id;
-	let jwt_pair = create_jwt_auth(user_id, &state.conn, &state.config).await?;
+	let user_id = refresh_token.user_id.clone();
+
+	let user = user::Entity::find()
+		.filter(user::Column::Id.eq(user_id.clone()))
+		.filter(user::Column::DeletedAt.is_null())
+		.one(conn)
+		.await?;
+	match user {
+		Some(user) if !user.is_locked => {},
+		Some(_) => {
+			let _ = refresh_token.into_active_model().delete(conn).await;
+			return Err(APIError::AccountLocked);
+		},
+		None => {
+			let _ = refresh_token.into_active_model().delete(conn).await;
+			return Err(APIError::Unauthorized);
+		},
+	}
+
+	// can only be used once, so we delete once used
+	refresh_token.into_active_model().delete(conn).await?;
+
+	let user_id = &user_id;
+	let jwt_pair = create_jwt_auth(user_id, conn, &state.config).await?;
 	tracing::debug!(?user_id, "Exchanged refresh token for new JWT");
 
 	Ok(jwt_pair)
@@ -245,6 +268,8 @@ pub(crate) async fn exchange_refresh_token(
 
 #[cfg(test)]
 mod tests {
+	use std::sync::Arc;
+
 	use ::tests::{db::test_database, fake_data};
 	use models::entity::server_config;
 	use sea_orm::{ActiveValue::Set, DbConn};
@@ -337,6 +362,70 @@ mod tests {
 			REFRESH_TOKEN_SECRET.get().is_some(),
 			"REFRESH_TOKEN_SECRET should be cached after first use"
 		);
+	}
+
+	async fn refresh_jti(pair: &JwtTokenPair, db: &DbConn) -> String {
+		extract_jti_from_refresh_token(pair.refresh_token.as_ref().unwrap(), db)
+			.await
+			.expect("Failed to extract jti")
+	}
+
+	#[tokio::test]
+	async fn test_refresh_token_is_deleted_after_used() {
+		let db = setup_db(Some("access-secret-abc"), Some("refresh-secret-abc")).await;
+		let config = test_config();
+		let state: AppState = Arc::new(stump_core::Ctx::for_testing(db.clone()));
+		let user = fake_data::User::new("oromei").insert(&db).await;
+
+		let pair = create_jwt_auth(&user.id, &db, &config).await.unwrap();
+		let jti = refresh_jti(&pair, &db).await;
+
+		let new_pair = exchange_refresh_token(&jti, state.clone()).await;
+		assert!(new_pair.is_ok());
+
+		let reused = exchange_refresh_token(&jti, state.clone()).await;
+		assert!(matches!(reused, Err(APIError::Unauthorized)));
+	}
+
+	#[tokio::test]
+	async fn test_refresh_token_rejected_for_locked_user() {
+		let db = setup_db(Some("access-secret-abc"), Some("refresh-secret-abc")).await;
+		let config = test_config();
+		let state: AppState = Arc::new(stump_core::Ctx::for_testing(db.clone()));
+		let user = fake_data::User {
+			username: "oromei".to_string(),
+			is_locked: Some(true),
+			..Default::default()
+		}
+		.insert(&db)
+		.await;
+
+		let pair = create_jwt_auth(&user.id, &db, &config).await.unwrap();
+		let jti = refresh_jti(&pair, &db).await;
+
+		let result = exchange_refresh_token(&jti, state.clone()).await;
+		assert!(
+			matches!(result, Err(APIError::AccountLocked)),
+			"should have not allowed: {result:?}"
+		);
+	}
+
+	#[tokio::test]
+	async fn test_refresh_token_rejected_for_soft_deleted_user() {
+		let db = setup_db(Some("access-secret-abc"), Some("refresh-secret-abc")).await;
+		let config = test_config();
+		let state: AppState = Arc::new(stump_core::Ctx::for_testing(db.clone()));
+		let user = fake_data::User::new("oromei").insert(&db).await;
+
+		let pair = create_jwt_auth(&user.id, &db, &config).await.unwrap();
+		let jti = refresh_jti(&pair, &db).await;
+
+		let mut active = user.into_active_model();
+		active.deleted_at = ActiveValue::Set(Some(Utc::now().into()));
+		active.update(&db).await.unwrap();
+
+		let result = exchange_refresh_token(&jti, state.clone()).await;
+		assert!(matches!(result, Err(APIError::Unauthorized)));
 	}
 
 	#[tokio::test]

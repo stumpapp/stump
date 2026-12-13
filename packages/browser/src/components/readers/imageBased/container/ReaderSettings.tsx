@@ -1,5 +1,5 @@
 import { BookPreferences, DEFAULT_BOOK_PREFERENCES } from '@stump/client'
-import { Input, NativeSelect, NewCard, RawSwitch } from '@stump/components'
+import { Input, NewCard, RawSwitch, Select } from '@stump/components'
 import { ReadingMode } from '@stump/graphql'
 import omit from 'lodash/omit'
 import { useCallback, useMemo } from 'react'
@@ -212,20 +212,29 @@ export default function ReaderSettings({ forBook, currentPage }: Props) {
 					label={translate('shared.readerSettings.doubleTapZoom.label')}
 					description={translate('shared.readerSettings.doubleTapZoom.description')}
 				>
-					<NativeSelect
-						id="double-tap-zoom"
-						aria-label={translate('shared.readerSettings.doubleTapZoom.label')}
-						size="sm"
-						className="w-24"
-						options={DOUBLE_TAP_ZOOM_OPTIONS}
-						value={String(activeSettings.doubleTapZoom ?? DEFAULT_DOUBLE_TAP_ZOOM)}
-						onChange={(e) => {
-							const value = Number(e.target.value)
-							if (!Number.isNaN(value)) {
-								onPreferenceChange({ doubleTapZoom: value })
-							}
-						}}
-					/>
+					<div>
+						<Select
+							value={String(activeSettings.doubleTapZoom ?? DEFAULT_DOUBLE_TAP_ZOOM)}
+							onValueChange={(value) => {
+								if (value === null || value === undefined) return
+								const num = Number(value)
+								if (!Number.isNaN(num)) {
+									onPreferenceChange({ doubleTapZoom: num })
+								}
+							}}
+						>
+							<Select.Trigger size="sm" className="w-24">
+								<Select.Value />
+							</Select.Trigger>
+							<Select.Content className="z-500">
+								{DOUBLE_TAP_ZOOM_OPTIONS.map((option) => (
+									<Select.Item key={option.value} value={String(option.value)}>
+										{option.label}
+									</Select.Item>
+								))}
+							</Select.Content>
+						</Select>
+					</div>
 				</NewCard.Row>
 			</NewCard>
 

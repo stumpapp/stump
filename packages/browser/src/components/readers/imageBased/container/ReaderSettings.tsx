@@ -13,17 +13,6 @@ import ImageScalingSelect from './ImageScalingSelect'
 import ReadingDirectionSelect from './ReadingDirectionSelect'
 import ReadingModeSelect from './ReadingModeSelect'
 
-/**
- * The zoom levels offered for double tap zooming
- */
-const DOUBLE_TAP_ZOOM_OPTIONS = [
-	{ label: 'Disabled', value: '0' },
-	{ label: '2x', value: '2' },
-	{ label: '2.5x', value: '2.5' },
-	{ label: '3x', value: '3' },
-	{ label: '4x', value: '4' },
-]
-
 const DEFAULT_DOUBLE_TAP_ZOOM = 0
 
 // locale org is a bit fucked after years of changes but it's fine lol
@@ -38,6 +27,17 @@ type Props = {
 export default function ReaderSettings({ forBook, currentPage }: Props) {
 	const { t, translate } = useTranslate()
 	const [search, setSearch] = useSearchParams()
+
+	/**
+	 * The zoom levels offered for double tap zooming
+	 */
+	const DOUBLE_TAP_ZOOM_OPTIONS = [
+		{ label: translate('shared.common.disabled'), value: '0' },
+		{ label: '2x', value: '2' },
+		{ label: '2.5x', value: '2.5' },
+		{ label: '3x', value: '3' },
+		{ label: '4x', value: '4' },
+	]
 
 	const store = useReaderStore((state) => state)
 

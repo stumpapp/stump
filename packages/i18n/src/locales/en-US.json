@@ -2990,6 +2990,7 @@
         "typeToConfirm": "Type {{name}} to confirm:"
       },
       "documentation": "Documentation",
+      "disabled": "Disabled",
       "email": "Email",
       "extract": "Extract",
       "extend": "Extend",

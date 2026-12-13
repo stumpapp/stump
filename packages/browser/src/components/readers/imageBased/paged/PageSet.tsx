@@ -1,7 +1,7 @@
 import { BookImageScaling } from '@stump/client'
 import { cn } from '@stump/components'
 import { ReadingDirection, ReadingImageScaleFit } from '@stump/graphql'
-import React, { forwardRef, useCallback, useMemo } from 'react'
+import React, { forwardRef, useCallback, useMemo, useRef, useState, useEffect } from 'react'
 
 import { EntityImage } from '@/components/entity'
 import { useBookPreferences } from '@/scenes/book/reader/useBookPreferences'
@@ -139,12 +139,36 @@ const _Page = ({
 
 	const imageClassName = isZoomed ? 'z-30' : 'z-30 object-contain'
 
+	/**
+	 * Keeps the previous image displayed while the new one (e.g. higher quality after zoom)
+	 * loads, avoiding a blank screen between render quality tiers.
+	 */
+	const [displaySrc, setDisplaySrc] = useState(getPageUrl(page))
+	const prevSrcRef = useRef(getPageUrl(page))
+
+	useEffect(() => {
+		const newSrc = getPageUrl(page)
+		if (newSrc === prevSrcRef.current) return
+
+		const img = new Image()
+		img.onload = () => {
+			setDisplaySrc(newSrc)
+			prevSrcRef.current = newSrc
+		}
+		img.src = newSrc
+
+		return () => {
+			img.onload = null
+		}
+	}, [page, getPageUrl])
+
 	return (
 		<EntityImage
 			key={`page-${page}-scaled-${scaleToFit}`}
 			className={imageClassName}
-			style={{ ...style, ...zoomedStyle }}
-			src={getPageUrl(page)}
+			style={{ touchAction: 'none', ...style, ...zoomedStyle }}
+			draggable={false}
+			src={displaySrc}
 			onLoad={({ height, width }) => {
 				upsertDimensions(page, {
 					height,

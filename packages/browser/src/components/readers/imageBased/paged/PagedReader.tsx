@@ -1,3 +1,4 @@
+import Panzoom from '@panzoom/panzoom'
 import { renderScaleForZoom } from '@stump/sdk'
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -9,22 +10,9 @@ import { useBookPreferences } from '@/scenes/book/reader/useBookPreferences'
 
 import { useImageBaseReaderContext } from '../context'
 import PageSet from './PageSet'
-import { usePanZoom } from './usePanZoom'
 
-const svgCursor = (svg: string, x: number, y: number) =>
-	`url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, pointer`
-
-const LEFT_ARROW_CURSOR = svgCursor(
-	`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><path d="M18 5 L8 14 L18 23 Z" fill="white" stroke="black" stroke-width="2.5" stroke-linejoin="round"/></svg>`,
-	8,
-	14,
-)
-
-const RIGHT_ARROW_CURSOR = svgCursor(
-	`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><path d="M10 5 L20 14 L10 23 Z" fill="white" stroke="black" stroke-width="2.5" stroke-linejoin="round"/></svg>`,
-	20,
-	14,
-)
+const ZOOM_EPSILON = 0.1
+const TOOLBAR_TOGGLE_DELAY = 400
 
 export type PagedReaderProps = {
 	/** The current page which the reader should render */
@@ -33,10 +21,22 @@ export type PagedReaderProps = {
 	onPageChange: (page: number) => void
 }
 
+/**
+ * A reader component for image-based media. Images are displayed one at a time,
+ * however preloading is done to reduce wait times for consecutive pages.
+ *
+ * Note: This component lacks animations between pages. The `AnimatedPagedReader` component
+ * will have animations between pages, but is currently a WIP
+ */
 function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 	const { pageSets, book, getPageUrl, setRenderScale } = useImageBaseReaderContext()
 	const {
-		bookPreferences: { tapSidesToNavigate, panzoomWithoutCtrl, doubleTapZoom },
+		bookPreferences: {
+			tapSidesToNavigate,
+
+			panzoomWithoutCtrl,
+			doubleTapZoom,
+		},
 		settings: { showToolBar },
 		setSettings,
 	} = useBookPreferences({ book })
@@ -46,8 +46,21 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 	const isMobile = useMediaMatch('(max-width: 768px)')
 
 	const pageSetRef = useRef<HTMLDivElement | null>(null)
-	const viewportRef = useRef<HTMLDivElement | null>(null)
+	const panzoomRef = useRef<ReturnType<typeof Panzoom> | null>(null)
 	const toolbarToggleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+	/**
+	 * Whether the user has panned (as opposed to tapped) since the last check. Used to
+	 * suppress the click handler which toggles the toolbar.
+	 */
+	const panningDetected = useRef(false)
+
+	/**
+	 * Current zoom level, tracked in a ref (not React state) so that panning/zooming does
+	 * not cause re-renders. Only the bucketed render scale is pushed to React state.
+	 */
+	const scaleRef = useRef(1)
+	const lastRenderScaleRef = useRef<number | undefined>(undefined)
 
 	const [pageSetWidth, setPageSetWidth] = useState(0)
 	useEffect(() => {
@@ -65,63 +78,203 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 		}
 	}, [])
 
-	/**
-	 * Pan & zoom for the page set. Double tapping zooms in on the tapped point, and double
-	 * tapping while zoomed in returns the page to its "fit to screen" state.
-	 */
-	const {
-		reset: resetPanZoom,
-		consumeDidPan,
-		edges,
-		isZoomed,
-		scale,
-	} = usePanZoom({
-		targetRef: pageSetRef,
-		viewportRef,
-		doubleTapScale: doubleTapZoom ?? 0,
-		requireModifier: !panzoomWithoutCtrl,
-	})
+	const [isZoomed, setIsZoomed] = useState(false)
 
-	/**
-	 * Whether the page-change zones should be actionable. When the content is zoomed in,
-	 * the zones are completely disabled: the user must unzoom first before being able to
-	 * change page. Zoomed image edges do not align with screen edges, so screen-edge based
-	 * zones would be wrong.
-	 */
-	const canChangeLeft = !isZoomed || edges.left
-	const canChangeRight = !isZoomed || edges.right
-
-	/**
-	 * Request a higher quality render when the user zooms in, so that the page image stays
-	 * sharp instead of being blurry.
-	 *
-	 * The zoom level is bucketed into discrete quality tiers to avoid requesting a new
-	 * render for every step of a pinch gesture.
-	 */
-	const targetRenderScale = useMemo(() => renderScaleForZoom(scale), [scale])
 	useEffect(() => {
-		setRenderScale(targetRenderScale)
-	}, [setRenderScale, targetRenderScale])
+		const pageSetElement = pageSetRef.current
+		if (!pageSetElement) return
+
+		const parentElement = pageSetElement.parentElement
+		if (!parentElement) return
+
+		if (panzoomRef.current) {
+			panzoomRef.current.destroy()
+		}
+
+		/**
+		 * Track the current zoom level. When the bucketed render scale changes, request a
+		 * higher quality render from the server so the page stays sharp when zoomed in.
+		 */
+		const handleChange = (event: Event) => {
+			const s = (event as CustomEvent<{ scale: number }>).detail.scale
+			scaleRef.current = s
+			setIsZoomed(Math.abs(s - 1) > ZOOM_EPSILON)
+			const nextRenderScale = renderScaleForZoom(s)
+			if (nextRenderScale !== lastRenderScaleRef.current) {
+				lastRenderScaleRef.current = nextRenderScale
+				setRenderScale(nextRenderScale)
+			}
+		}
+
+		/**
+		 * Wheel zooming. Gated behind ctrl/cmd unless the user opted out (panzoomWithoutCtrl).
+		 */
+		const handleWheel = (event: WheelEvent) => {
+			if (event.ctrlKey || panzoomWithoutCtrl) {
+				event.preventDefault()
+				panzoomRef.current?.zoomWithWheel(event)
+			}
+		}
+
+		// Check panning vs clicking
+		let startX = 0
+		let startY = 0
+		const handlePointerDown = (event: PointerEvent) => {
+			if (event.button === 2) return
+
+			startX = event.clientX
+			startY = event.clientY
+
+			const isSidebarClicked = !!(event.target as HTMLElement).closest('.z-50')
+
+			if (!isSidebarClicked) {
+				panzoomRef.current?.handleDown(event)
+				parentElement.style.cursor = 'move'
+				pageSetElement.style.cursor = 'move'
+				event.preventDefault()
+			}
+		}
+		const handlePointerUp = (event: PointerEvent) => {
+			const deltaX = event.clientX - startX
+			const deltaY = event.clientY - startY
+			panzoomRef.current?.handleUp(event)
+			parentElement.style.cursor = 'default'
+			pageSetElement.style.cursor = 'default'
+			panningDetected.current = Math.abs(deltaX) > 2 || Math.abs(deltaY) > 2
+			setTimeout(() => {
+				panningDetected.current = false
+			}, 100)
+		}
+		const handleMove = (event: PointerEvent) => {
+			panzoomRef.current?.handleMove(event)
+		}
+
+		/**
+		 * Double tap: zoom in on the tapped point, or return to fit-to-screen when already
+		 * zoomed in. Also cancels any pending toolbar toggle from a preceding single click.
+		 */
+		const zoomLevel = doubleTapZoom ?? 0
+		const handleDoubleClick = (event: MouseEvent) => {
+			if (zoomLevel === 0) return
+			if (event.defaultPrevented) return
+
+			event.preventDefault()
+
+			// Cancel any pending single-click toolbar toggle
+			if (toolbarToggleTimeoutRef.current) {
+				clearTimeout(toolbarToggleTimeoutRef.current)
+				toolbarToggleTimeoutRef.current = null
+			}
+
+			const currentScale = panzoomRef.current?.getScale() ?? 1
+			const zoomed = Math.abs(currentScale - 1) > ZOOM_EPSILON
+			if (zoomed) {
+				panzoomRef.current?.reset({ animate: false })
+			} else {
+				panzoomRef.current?.zoomToPoint(
+					zoomLevel,
+					{ clientX: event.clientX, clientY: event.clientY },
+					{ animate: false },
+				)
+			}
+		}
+
+		/**
+		 * A function that manually calculates the correct panzoom origin due to the default origin X value being wrong
+		 *
+		 * Because we do not set pageSet imagesHolder to use w-full (for SideBarControl to expand up to the pageSet), then
+		 * for some reason '50%' from the left is marked as where this is: pageSetWidth / 2 to the left of the right side of the viewport.
+		 *
+		 * But the real center is at the center of the viewport so we must do the origin calculation with respect to this weird coordinate system.
+		 *
+		 * Hence we:
+		 * 1. Calculate the stretch factor required -> viewportWidth / pageSetWidth
+		 * 2. Calculate the fraction it is from the right side of the viewport -> 50% * viewportWidth / pageSetWidth
+		 * 3. Calculate the fraction it is from the left side of the viewport -> 1 - 50% * viewportWidth / pageSetWidth
+		 * 4. Convert to a percentage
+		 */
+		const panzoomOriginCalculation = () => {
+			const viewportWidth = window.innerWidth
+			const xOrigin = (1 - viewportWidth / (2 * pageSetWidth)) * 100
+			const origin = `${xOrigin}% 50%`
+			return origin
+		}
+
+		const createPanzoom = () => {
+			if (panzoomRef.current) {
+				panzoomRef.current.destroy()
+			}
+
+			/**
+			 * Pan & zoom for the page set. `maxScale: 4` allows the double-tap
+			 * zoom levels (2x, 2.5x, 3x, 4x) without being clamped down to 2.5x
+			 * immediately after zooming. The default '50% 50%' transform origin
+			 * is correct here (pageSet holder is centered by the flex layout).
+			 * No manual origin calculation, which would clamp the content to the
+			 * right edge when pageSetWidth is 0 on first render.
+			 */
+			const pz = Panzoom(pageSetElement, {
+				noBind: true,
+				cursor: 'default',
+				minScale: 0.8,
+				maxScale: 2.5,
+				origin: panzoomOriginCalculation(),
+				//contain: 'outside',
+			})
+			panzoomRef.current = pz
+
+			pageSetElement.addEventListener('panzoomchange', handleChange as EventListener)
+			pageSetElement.addEventListener('panzoomreset', handleChange as EventListener)
+			pageSetElement.addEventListener('dblclick', handleDoubleClick)
+		}
+
+		createPanzoom()
+
+		parentElement.addEventListener('wheel', handleWheel)
+		parentElement.addEventListener('pointerdown', handlePointerDown)
+		document.addEventListener('pointermove', handleMove)
+		document.addEventListener('pointerup', handlePointerUp)
+		window.addEventListener('resize', createPanzoom)
+
+		return () => {
+			panzoomRef.current?.destroy()
+			pageSetElement.removeEventListener('panzoomchange', handleChange as EventListener)
+			pageSetElement.removeEventListener('panzoomreset', handleChange as EventListener)
+			pageSetElement.removeEventListener('dblclick', handleDoubleClick)
+			parentElement.removeEventListener('wheel', handleWheel)
+			parentElement.removeEventListener('pointerdown', handlePointerDown)
+			document.removeEventListener('pointermove', handleMove)
+			document.removeEventListener('pointerup', handlePointerUp)
+			window.removeEventListener('resize', createPanzoom)
+		}
+	}, [currentPage, panzoomWithoutCtrl, doubleTapZoom, setRenderScale])
 
 	/**
 	 * Reset the zoom whenever the page changes, since the new page has different dimensions
 	 */
+	const resetPanZoom = useCallback(() => {
+		panzoomRef.current?.reset({ animate: false })
+	}, [])
 	useEffect(() => {
 		resetPanZoom()
 	}, [currentPage, resetPanZoom])
+
+	const currentSetIdx = useMemo(
+		() => pageSets.findIndex((set) => set.includes(currentPage - 1)),
+		[currentPage, pageSets],
+	)
+
+	/**
+	 * If the image parts are collective >= 86% of the screen width, we want to fix the side navigation
+	 */
+	const fixSideNavigation = useMemo(() => {
+		return (!!innerWidth && pageSetWidth >= innerWidth * 0.86) || isMobile
+	}, [pageSetWidth, innerWidth, isMobile])
 
 	/**
 	 * Record previous scroll position to restore if backtracked within 3 seconds
 	 */
 	const scrollPositionMap = useRef(new Map<number, { scrollTop: number; timestamp: number }>())
-
-	/**
-	 * The pages currently being displayed (the current set).
-	 */
-	const currentSetIdx = useMemo(
-		() => pageSets.findIndex((set) => set.includes(currentPage - 1)),
-		[currentPage, pageSets],
-	)
 
 	useEffect(() => {
 		const scrollElement = pageSetRef.current?.parentElement?.parentElement?.parentElement
@@ -134,15 +287,8 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 	}, [currentSetIdx])
 
 	/**
-	 * If the image parts are collective >= 86% of the screen width, we want to fix the side navigation
-	 */
-	const fixSideNavigation = useMemo(() => {
-		return (!!innerWidth && pageSetWidth >= innerWidth * 0.86) || isMobile
-	}, [pageSetWidth, innerWidth, isMobile])
-
-	/**
 	 * A callback to actually change the page. This should not be called directly, but rather
-	 * through the `handleLeftwardPageChange` and `handleRightwardPageChange` callbacks to
+	 * through `handleLeftwardPageChange` and `handleRightwardPageChange` callbacks to
 	 * ensure that the reading direction is respected.
 	 *
 	 * @param newPage The new page to navigate to (1-indexed)
@@ -172,7 +318,7 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 		const nextSet = pageSets[nextSetIdx]
 		const endOfNextSet = nextSet?.at(-1)
 
-		if (!nextSet || endOfNextSet == null || consumeDidPan()) {
+		if (!nextSet || endOfNextSet == null || panningDetected.current) {
 			return
 		}
 
@@ -180,7 +326,6 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 			doChangePage(endOfNextSet + 1)
 		}
 	}, [doChangePage, currentSetIdx, pageSets])
-
 	/**
 	 * A callback to change the page to the right. This will respect the reading direction
 	 * and the double spread setting.
@@ -190,7 +335,7 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 		const nextSet = pageSets[nextSetIdx]
 		const startOfNextSet = nextSet?.at(0)
 
-		if (!nextSet || startOfNextSet == null || consumeDidPan()) {
+		if (!nextSet || startOfNextSet == null || panningDetected.current) {
 			return
 		}
 
@@ -236,14 +381,20 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 	 */
 	useHotkeys('right, left, a, d, space, escape', (_, handler) => hotKeyHandler(handler))
 
+	/**
+	 * When the content is zoomed in, the side navigation zones are disabled: the user must
+	 * unzoom first before being able to change page.
+	 */
+	const canChangeLeft = !isZoomed
+	const canChangeRight = !isZoomed
+
 	return (
 		<div className="relative m-auto flex w-screen justify-center">
 			{!showToolBar && tapSidesToNavigate && (
 				<SideBarControl
-					disabled={isZoomed || !canChangeLeft}
+					disabled={!canChangeLeft}
 					fixed={fixSideNavigation}
 					position="left"
-					cursor={LEFT_ARROW_CURSOR}
 					onClick={() => handleLeftwardPageChange()}
 				/>
 			)}
@@ -254,26 +405,26 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 				getPageUrl={getPageUrl}
 				isZoomed={isZoomed}
 				onPageClick={() => {
-					if (consumeDidPan()) return
+					if (panningDetected.current) return
+
 					// If double-tap zoom is disabled, toggle immediately (no delay)
 					// If enabled, defer to allow double-click to cancel
-					const delay = doubleTapZoom && doubleTapZoom > 0 ? 300 : 0
-					if (delay === 0) {
+					const zoomLevel = doubleTapZoom ?? 0
+					if (zoomLevel === 0) {
 						setSettings({ showToolBar: !showToolBar })
 					} else {
 						if (toolbarToggleTimeoutRef.current) {
 							clearTimeout(toolbarToggleTimeoutRef.current)
 						}
 						toolbarToggleTimeoutRef.current = setTimeout(() => {
-							if (!consumeDidPan()) {
+							if (!panningDetected.current) {
 								setSettings({ showToolBar: !showToolBar })
 							}
 							toolbarToggleTimeoutRef.current = null
-						}, delay)
+						}, TOOLBAR_TOGGLE_DELAY)
 					}
 				}}
 				onPageDoubleClick={() => {
-					if (consumeDidPan()) return
 					// Cancel toolbar toggle on double-click
 					if (toolbarToggleTimeoutRef.current) {
 						clearTimeout(toolbarToggleTimeoutRef.current)
@@ -284,10 +435,9 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 
 			{!showToolBar && tapSidesToNavigate && (
 				<SideBarControl
-					disabled={isZoomed || !canChangeRight}
+					disabled={!canChangeRight}
 					fixed={fixSideNavigation}
 					position="right"
-					cursor={RIGHT_ARROW_CURSOR}
 					onClick={() => handleRightwardPageChange()}
 				/>
 			)}
@@ -302,13 +452,7 @@ type SideBarControlProps = {
 	position: 'left' | 'right'
 	/** Whether the sidebar should be fixed to the screen */
 	fixed: boolean
-	/** Optional cursor override */
-	cursor?: string
-	/**
-	 * Whether the control is disabled. When disabled, the control does not capture any
-	 * pointer events, so that the underlying content (e.g. a zoomed page) can be
-	 * interacted with instead.
-	 */
+	/** Whether the control is disabled (e.g. when zoomed in) */
 	disabled?: boolean
 }
 
@@ -317,7 +461,7 @@ type SideBarControlProps = {
  * clicked, will call the onClick callback. This is used in the `PagedReader` component for
  * navigating to the next/previous page.
  */
-function SideBarControl({ onClick, position, fixed, cursor, disabled }: SideBarControlProps) {
+function SideBarControl({ onClick, position, fixed, disabled }: SideBarControlProps) {
 	return (
 		<div
 			className={clsx(
@@ -329,11 +473,6 @@ function SideBarControl({ onClick, position, fixed, cursor, disabled }: SideBarC
 			)}
 			onClick={onClick}
 			style={{
-				// When disabled, the control must not swallow pointer events, otherwise it
-				// would sit on top of the zoomed content and prevent panning it. The
-				// cursor is reset as well so that it does not advertise an action which
-				// cannot be performed.
-				cursor: disabled ? 'inherit' : (cursor ?? 'inherit'),
 				pointerEvents: disabled ? 'none' : undefined,
 			}}
 		/>

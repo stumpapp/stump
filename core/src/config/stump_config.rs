@@ -25,6 +25,9 @@ const DEFAULT_ACCESS_TOKEN_TTL: i64 = 3600 * 24; // 1 day
 const DEFAULT_REFRESH_TOKEN_TTL: i64 = 3600 * 24 * 30; // 30 days
 const DEFAULT_UPLOAD_SIZE: usize = 20 * 1024 * 1024; // 20 MB
 
+/// Maximum PDF render quality scale allowed via `with_pdf_render_scale`.
+const MAX_PDF_RENDER_SCALE: f64 = 5.0;
+
 // TODO(env): i think DatabaseConfig enum with e.g. SQLite and Postgres variants would be nice
 // TODO(postgres): the vars are not toml-supported atm, not sure if this really matters. i kept it
 // like that bc idk what to do about the password, and having all of the config except password in toml
@@ -202,6 +205,25 @@ impl StumpConfig {
 		config.normalize_base_path()?;
 
 		Ok(config)
+	}
+
+	/// Apply a render quality scale to the PDF render config.
+	///
+	/// When `scale` is `Some`, greater than `0.1` and below `MAX_PDF_RENDER_SCALE`,
+	/// mutates `pdf_render_dpi` and `pdf_max_dimension` by multiplying them by `scale`.
+	/// Returns a new `StumpConfig`. When `scale` is `None`, `<= 0.1`, non-finite,
+	/// or exceeding `MAX_PDF_RENDER_SCALE`, returns `self` unchanged
+	/// (i.e. the server's default render quality should be used).
+	pub fn with_pdf_render_scale(mut self, scale: Option<f64>) -> Self {
+		let scale = match scale {
+			Some(s) if s.is_finite() && s > 0.1 && s <= MAX_PDF_RENDER_SCALE => s,
+			_ => return self,
+		};
+
+		self.pdf_render_dpi = (self.pdf_render_dpi as f64 * scale) as u32;
+		self.pdf_max_dimension = (self.pdf_max_dimension as f64 * scale) as u32;
+
+		self
 	}
 
 	/// Normalize and validate the URL prefix before it is used in routes or HTML.

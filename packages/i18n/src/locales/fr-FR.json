@@ -2668,6 +2668,7 @@
 				"typeToConfirm": "Saisissez {{name}} pour confirmer :"
 			},
 			"documentation": "Documentation",
+			"disabled": "Désactivé",
 			"email": "E-mail",
 			"extract": "Extraire",
 			"extend": "Prolonger",

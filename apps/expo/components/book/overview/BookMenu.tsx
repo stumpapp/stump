@@ -21,6 +21,7 @@ import { db, downloadedFiles, readProgress } from '~/db'
 import { useDownload, useTranslate } from '~/lib/hooks'
 import { useFavoriteBook } from '~/lib/hooks/useFavoriteBook'
 import { useActiveServer } from '~/providers/ActiveServerProvider'
+import { useReaderStore } from '~/stores'
 
 import AndroidBookMenu from './AndroidBookMenu'
 
@@ -75,6 +76,7 @@ export default function BookMenu({ data }: Props) {
 	const { translate } = useTranslate()
 	const client = useQueryClient()
 	const book = useFragment(fragment, data)
+	const series = book.series
 
 	const { deleteBook: deleteBookRpc } = useDownload()
 
@@ -117,8 +119,12 @@ export default function BookMenu({ data }: Props) {
 			// TODO: would be better to have a little bit smarter cache invalidation here,
 			// im casting a wide net because i don't want to have to figure out where i am
 			// in the router (e.g., did i come from books? a series? etc)
-			client.invalidateQueries({ queryKey: ['seriesById', book.series.id], exact: false }), // stats
-			client.invalidateQueries({ queryKey: ['seriesBooks', book.series.id], exact: false }),
+			...(book.series
+				? [
+						client.invalidateQueries({ queryKey: ['seriesById', book.series.id], exact: false }), // stats
+						client.invalidateQueries({ queryKey: ['seriesBooks', book.series.id], exact: false }),
+					]
+				: []),
 			client.invalidateQueries({ queryKey: ['booksStats', serverID], exact: false }), // stats
 			client.invalidateQueries({ queryKey: ['books', serverID], exact: false }), // server books
 		])
@@ -231,6 +237,8 @@ export default function BookMenu({ data }: Props) {
 	const isPreviouslyCompleted = !!book.readHistory?.length
 	const isUntouched = !isReading && !isPreviouslyCompleted
 
+	const disableProgressTracking = useReaderStore((store) => store.disableProgressTracking)
+
 	const router = useRouter()
 
 	return Platform.select({
@@ -257,6 +265,16 @@ export default function BookMenu({ data }: Props) {
 							>
 								{isFavorite ? 'Unfavorite' : 'Favorite'}
 							</Stack.Toolbar.MenuAction>
+							{!disableProgressTracking && (
+								<Stack.Toolbar.MenuAction
+									icon="eyeglasses.slash"
+									onPress={() =>
+										router.push(`/stump/${serverID}/books/${book.id}/read?incognito=true`)
+									}
+								>
+									{translate('shared.bookActions.readIncognito')}
+								</Stack.Toolbar.MenuAction>
+							)}
 						</Stack.Toolbar.Menu>
 
 						<Stack.Toolbar.Menu inline>
@@ -284,19 +302,21 @@ export default function BookMenu({ data }: Props) {
 
 						<Stack.Toolbar.MenuAction
 							icon="arrow.up.right"
-							onPress={() => router.push(`/stump/${book.id}/libraries/${book.library.id}`)}
+							onPress={() => router.push(`/stump/${serverID}/libraries/${book.library.id}`)}
 							subtitle={book.library.name}
 						>
 							{translate('shared.bookActions.goToLibrary')}
 						</Stack.Toolbar.MenuAction>
 
-						<Stack.Toolbar.MenuAction
-							icon="arrow.up.right"
-							onPress={() => router.push(`/stump/${book.id}/series/${book.series.id}`)}
-							subtitle={book.series.resolvedName}
-						>
-							{translate('shared.bookActions.goToSeries')}
-						</Stack.Toolbar.MenuAction>
+						{series && (
+							<Stack.Toolbar.MenuAction
+								icon="arrow.up.right"
+								onPress={() => router.push(`/stump/${serverID}/series/${series.id}`)}
+								subtitle={series.resolvedName}
+							>
+								{translate('shared.bookActions.goToSeries')}
+							</Stack.Toolbar.MenuAction>
+						)}
 
 						{!isUntouched && (
 							<Stack.Toolbar.Menu inline>

@@ -43,7 +43,7 @@ export default function ImageBasedReader({ initialPage, onPastEndReached }: Prop
 	const { book, onPageChanged, pageSets, currentPage, flashListRef, serverId } =
 		useImageBasedReader()
 	const {
-		preferences: { readingMode, incognito, readingDirection, doublePageBehavior },
+		preferences: { readingMode, readingDirection, doublePageBehavior },
 	} = useBookPreferences({ book, serverId })
 	const { height, width } = useWindowDimensions()
 	const insets = useSafeAreaInsets()
@@ -66,7 +66,7 @@ export default function ImageBasedReader({ initialPage, onPastEndReached }: Prop
 				flashListRef?.current?.scrollToIndex({ index: scrollTo, animated: false })
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[deviceOrientationChanged, doublePageBehaviorChanged],
 	)
 
@@ -78,11 +78,9 @@ export default function ImageBasedReader({ initialPage, onPastEndReached }: Prop
 	 */
 	const handlePageChanged = useCallback(
 		async (page: number) => {
-			if (!incognito) {
-				onPageChanged?.(page)
-			}
+			onPageChanged?.(page)
 		},
-		[onPageChanged, incognito],
+		[onPageChanged],
 	)
 
 	useEffect(() => {
@@ -104,12 +102,12 @@ export default function ImageBasedReader({ initialPage, onPastEndReached }: Prop
 			const isTargetPastEnd = targetContentOffset.x + layoutMeasurement.width > contentSize.width
 
 			if (isPastEnd && isTargetPastEnd) {
-				// eslint-disable-next-line react-hooks/immutability
+				// oxlint-disable-next-line react/immutability
 				didCallEndReached.current = true
 				onPastEndReached?.()
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[],
 	)
 

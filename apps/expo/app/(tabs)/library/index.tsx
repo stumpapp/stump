@@ -59,7 +59,7 @@ export default function Screen() {
 			.from(downloadedFiles)
 			.leftJoin(readProgress, eq(downloadedFiles.id, readProgress.bookId))
 			.leftJoin(seriesRefs, eq(downloadedFiles.seriesId, seriesRefs.id))
-			.leftJoin(libraryRefs, eq(seriesRefs.libraryId, libraryRefs.id))
+			.leftJoin(libraryRefs, eq(downloadedFiles.libraryId, libraryRefs.id))
 			.where(whereClause)
 			.orderBy(() => dbOrderBy),
 		[id, sortConfig, sourceFilter],
@@ -77,7 +77,7 @@ export default function Screen() {
 					resetSelection()
 				}
 			},
-			// eslint-disable-next-line react-hooks/exhaustive-deps
+			// oxlint-disable-next-line react/exhaustive-deps
 			[increment],
 		),
 	)
@@ -143,7 +143,7 @@ export default function Screen() {
 			setItemIdents(allIds)
 			registerCustomActions(customSelectionActions)
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[data],
 	)
 

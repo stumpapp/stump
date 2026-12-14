@@ -33,6 +33,7 @@ import { useBooksLayout } from '~/stores/layout'
 const query = graphql(`
 	query SeriesBooksSceneSeriesName($id: ID!) {
 		seriesById(id: $id) {
+			kind
 			resolvedName
 			stats {
 				bookCount
@@ -112,7 +113,7 @@ export default function Screen() {
 		[id, downloadSeries],
 	)
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const store = useRef(createBookFilterStore({}, SERIES_POSITION_SORT)).current
 	const { filters, sort, resetFilters } = useStore(
 		store,
@@ -187,6 +188,7 @@ export default function Screen() {
 					viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs}
 					ListHeaderComponent={
 						<SeriesBooksListHeader
+							seriesKind={series.kind}
 							seriesId={id}
 							layoutKey={layoutKey}
 							stats={series.stats}

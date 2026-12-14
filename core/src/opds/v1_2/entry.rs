@@ -118,18 +118,28 @@ pub trait IntoOPDSEntry {
 pub struct OPDSEntryBuilder<T> {
 	data: T,
 	api_key: Option<String>,
+	base_path: String,
 }
 
 impl<T> OPDSEntryBuilder<T> {
 	pub fn new(data: T, api_key: Option<String>) -> Self {
-		Self { data, api_key }
+		Self {
+			data,
+			api_key,
+			base_path: String::new(),
+		}
+	}
+
+	pub fn with_base_path(mut self, base_path: &str) -> Self {
+		self.base_path = base_path.to_string();
+		self
 	}
 
 	fn format_url(&self, path: &str) -> String {
 		if let Some(ref api_key) = self.api_key {
-			format!("/opds/{}/v1.2/{}", api_key, path)
+			format!("{}/opds/{}/v1.2/{}", self.base_path, api_key, path)
 		} else {
-			format!("/opds/v1.2/{}", path)
+			format!("{}/opds/v1.2/{}", self.base_path, path)
 		}
 	}
 }
@@ -279,7 +289,9 @@ impl IntoOPDSEntry for OPDSEntryBuilder<OPDSPublicationEntity> {
 			current_page_link_type.to_string(),
 			current_page.map(|page| page.to_string()),
 			last_read_at.map(|date| date.to_string()),
-		);
+			self.api_key.clone(),
+		)
+		.with_base_path(&self.base_path);
 
 		let mib = self.data.media.size as f64 / (1024.0 * 1024.0);
 
@@ -325,8 +337,37 @@ impl IntoOPDSEntry for OPDSEntryBuilder<OPDSPublicationEntity> {
 
 #[cfg(test)]
 mod tests {
+
+	#[tokio::test]
+	async fn builder_supports_subpaths_with_api_keys() {
+		let entry = OPDSEntryBuilder::new(library(), Some("key".to_string()))
+			.with_base_path("/mysubpath/mysvc")
+			.into_opds_entry()
+			.await;
+		assert_eq!(
+			entry.links[0].href,
+			"/mysubpath/mysvc/opds/key/v1.2/libraries/123"
+		);
+	}
+
+	#[tokio::test]
+	async fn builder_supports_subpaths_for_page_streaming() {
+		let entry = OPDSEntryBuilder::new(book(), Some("key".to_string()))
+			.with_base_path("/mysubpath/mysvc")
+			.into_opds_entry()
+			.await;
+
+		let mut writer = EventWriter::new(Vec::new());
+		entry.write(&mut writer).unwrap();
+		let result = String::from_utf8(writer.into_inner()).unwrap();
+
+		assert!(result.contains(
+			"href=\"/mysubpath/mysvc/opds/key/v1.2/books/456/pages/{pageNumber}?zero_based=true\""
+		));
+	}
 	use std::str::FromStr;
 
+	use models::entity::media;
 	use models::shared::enums::FileStatus;
 
 	use super::*;
@@ -353,6 +394,7 @@ mod tests {
 			"image/jpeg".to_string(),
 			Some("10".to_string()),
 			Some("2010-01-10T10:01:11Z".to_string()),
+			None,
 		);
 
 		let updated = DateTime::from_str("2010-01-10T10:01:11Z").unwrap();
@@ -417,6 +459,34 @@ mod tests {
 			status: FileStatus::Ready,
 			thumbnail_meta: None,
 			thumbnail_path: None,
+		}
+	}
+
+	fn book() -> OPDSPublicationEntity {
+		OPDSPublicationEntity {
+			media: media::Model {
+				id: "456".to_string(),
+				name: "A book".to_string(),
+				created_at: chrono::Utc::now().into(),
+				updated_at: Some(chrono::Utc::now().into()),
+				deleted_at: None,
+				extension: "cbz".to_string(),
+				path: "book.cbz".to_string(),
+				status: FileStatus::Ready,
+				hash: None,
+				koreader_hash: None,
+				series_id: None,
+				library_id: "123".to_string(),
+				pages: 10,
+				modified_at: None,
+				size: 2000,
+				thumbnail_meta: None,
+				thumbnail_path: None,
+				is_oneshot: false,
+			},
+			metadata: None,
+			series: None,
+			reading_session: None,
 		}
 	}
 

@@ -41,7 +41,7 @@ export default function NextUpOverlay({ isVisible, book, onClose }: Props) {
 			duration: 250,
 			easing: Easing.out(Easing.quad),
 		})
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 	}, [isVisible])
 
 	const containerStyles = useAnimatedStyle(() => {

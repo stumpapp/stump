@@ -1,5 +1,7 @@
 import { View } from 'react-native'
 
+import { ReadingPreferences, UiPreferences } from '~/components/appSettings/preferences'
+
 import { ConfigurationSection } from './configuration/ConfigurationSection'
 
 export function ServerSettingsSheetContent() {
@@ -7,8 +9,10 @@ export function ServerSettingsSheetContent() {
 	// TODO: simple storage info at bottom (bar showing used vs total with breakdown)
 	// TODO: other sections?? eventually, with time i guess
 	return (
-		<View className="gap-8 flex-1">
+		<View className="gap-8">
 			<ConfigurationSection />
+			<UiPreferences />
+			<ReadingPreferences />
 		</View>
 	)
 }

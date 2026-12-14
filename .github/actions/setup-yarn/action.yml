@@ -15,9 +15,9 @@ runs:
       with:
         node-version: '24.20.0'
 
-    - name: Install yarn
+    - name: Enable corepack
       shell: bash
-      run: npm install -g yarn
+      run: corepack enable
 
     - name: Setup node (yarn cache)
       if: ${{ inputs.cache-dependencies == 'true' }}
@@ -27,5 +27,5 @@ runs:
         cache: 'yarn'
 
     - name: Install dependencies
-      run: yarn install
+      run: yarn install --immutable
       shell: bash

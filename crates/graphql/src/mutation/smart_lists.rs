@@ -6,7 +6,7 @@ use crate::{
 };
 use async_graphql::{Context, ID, Object, Result};
 use models::{entity::smart_list, shared::enums::UserPermission};
-use sea_orm::{Set, TransactionTrait, prelude::*};
+use sea_orm::{ActiveValue::Unchanged, Set, TransactionTrait, prelude::*};
 
 #[derive(Default)]
 pub struct SmartListMutation;
@@ -41,13 +41,14 @@ impl SmartListMutation {
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 		let txn = conn.begin().await?;
 
-		let _ = smart_list::Entity::find_by_id(user, id.clone())
+		let existing_list = smart_list::Entity::find_by_id_for_update(user, id.clone())
 			.one(&txn)
 			.await?
 			.ok_or("Smart list not found".to_string())?;
 
 		let mut active_model = input.into_active_model(&user.id)?;
 		active_model.id = Set(id.to_string());
+		active_model.creator_id = Unchanged(existing_list.creator_id.clone());
 		let updated = active_model.update(&txn).await?;
 		txn.commit().await?;
 
@@ -60,7 +61,7 @@ impl SmartListMutation {
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 		let txn = conn.begin().await?;
 
-		let smart_list = smart_list::Entity::find_by_id(user, id.clone())
+		let smart_list = smart_list::Entity::find_by_id_for_delete(user, id.clone())
 			.one(&txn)
 			.await?
 			.ok_or("Smart list not found".to_string())?;

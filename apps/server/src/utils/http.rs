@@ -7,8 +7,7 @@ use tracing::error;
 
 /// [`ImageResponse`] is a thin wrapper struct to return an image correctly in Axum.
 /// It contains a subset of actual Content-Type's (using [`ContentType`] enum from
-/// `stump_core`), as well as the raw image data. This is mostly the same as [`BufferResponse`],
-/// but adds the Cache-Control header.
+/// `stump_core`), as well as the raw image data, and adds a Cache-Control header.
 pub struct ImageResponse {
 	pub content_type: ContentType,
 	pub data: Vec<u8>,
@@ -80,33 +79,6 @@ impl IntoResponse for Xml {
 	}
 }
 
-/// [`BufferResponse`] is a wrapper struct to return a buffer of any Stump-compliant (see [`ContentType`])
-/// Content-Type correctly in Axum.
-pub struct BufferResponse {
-	pub content_type: ContentType,
-	pub data: Vec<u8>,
-}
-
-impl From<(ContentType, Vec<u8>)> for BufferResponse {
-	fn from((content_type, data): (ContentType, Vec<u8>)) -> Self {
-		Self { content_type, data }
-	}
-}
-
-impl IntoResponse for BufferResponse {
-	fn into_response(self) -> Response {
-		let mut base_response = self.data.into_response();
-
-		base_response.headers_mut().insert(
-			header::CONTENT_TYPE,
-			HeaderValue::from_str(self.content_type.to_string().as_str())
-				.expect("Failed to parse content type"),
-		);
-
-		base_response
-	}
-}
-
 /// Download an image from a URL and return its raw bytes and extension (derived from the content type)
 pub async fn download_image(url: &str) -> Result<(Vec<u8>, String), String> {
 	let response = reqwest::get(url)
@@ -150,20 +122,6 @@ pub async fn download_image(url: &str) -> Result<(Vec<u8>, String), String> {
 mod tests {
 	use super::*;
 	use stump_core::fs_utils::ContentType;
-
-	#[test]
-	fn test_buffer_response() {
-		let response = BufferResponse {
-			content_type: ContentType::HTML,
-			data: b"Hello, world!".to_vec(),
-		};
-		let axum_response = response.into_response();
-
-		assert_eq!(
-			axum_response.headers().get(header::CONTENT_TYPE),
-			Some(&HeaderValue::from_static("text/html"))
-		);
-	}
 
 	#[test]
 	fn test_image_response() {

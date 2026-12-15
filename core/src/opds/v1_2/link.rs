@@ -6,7 +6,7 @@
 
 use xml::{EventWriter, writer::XmlEvent};
 
-use crate::{error::CoreResult, fs_utils::ContentType};
+use crate::{error::CoreResult, fs_utils::ContentType, media::format::by_extension};
 
 use super::util::OpdsEnumStr;
 
@@ -27,13 +27,20 @@ pub enum OpdsLinkType {
 
 impl OpdsLinkType {
 	pub fn from_extension(extension: &str) -> Option<Self> {
-		match extension {
-			"jpeg" | "jpg" => Some(OpdsLinkType::ImageJpeg),
-			"png" => Some(OpdsLinkType::ImagePng),
-			"gif" => Some(OpdsLinkType::ImageGif),
-			"epub" => Some(OpdsLinkType::Epub),
+		match extension.to_ascii_lowercase().as_str() {
+			"jpeg" | "jpg" => return Some(OpdsLinkType::ImageJpeg),
+			"png" => return Some(OpdsLinkType::ImagePng),
+			"gif" => return Some(OpdsLinkType::ImageGif),
+			_ => {},
+		}
+
+		match by_extension(extension).map(|h| h.descriptor().content_type)? {
+			ContentType::EPUB_ZIP => Some(OpdsLinkType::Epub),
 			// TODO: RARs as ZIP??? Obviously for content type it's different, but does OPDS concern itself with that?
-			"zip" | "cbz" | "rar" | "cbr" => Some(OpdsLinkType::Zip),
+			ContentType::COMIC_ZIP
+			| ContentType::COMIC_RAR
+			| ContentType::ZIP
+			| ContentType::RAR => Some(OpdsLinkType::Zip),
 			_ => None,
 		}
 	}

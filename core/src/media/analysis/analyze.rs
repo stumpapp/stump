@@ -2,13 +2,17 @@ use crate::{
 	job::{JobContext, JobExecuteLog, JobProgress, JobTaskOutput, error::JobError},
 	media::{
 		analysis::job::{AnalyzeMediaJob, AnalyzeMediaOutput},
+		format::capabilities_for_path_async,
 		processor::{AnalyzedPage, analyze_page},
 	},
 };
 
-use std::sync::{
-	Arc,
-	atomic::{AtomicUsize, Ordering},
+use std::{
+	path::Path,
+	sync::{
+		Arc,
+		atomic::{AtomicUsize, Ordering},
+	},
 };
 
 use futures::{StreamExt, stream};
@@ -102,6 +106,17 @@ pub async fn safely_analyze_book(
 	let mut logs = Vec::new();
 
 	let page_count = book.page_count.unwrap_or(book.pages);
+	if page_count <= 0
+		|| !capabilities_for_path_async(Path::new(&book.path))
+			.await
+			.supports_page_analysis
+	{
+		return JobTaskOutput {
+			output,
+			logs,
+			subtasks: vec![],
+		};
+	}
 
 	let mut image_dimensions: Vec<PageDimension> =
 		Vec::with_capacity(page_count as usize);

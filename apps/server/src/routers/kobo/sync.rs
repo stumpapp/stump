@@ -3,13 +3,28 @@ use models::entity::{
 	media::{self},
 	user::AuthUser,
 };
-use sea_orm::Set;
-
-use sea_orm::prelude::*;
-use sea_orm::query::*;
+use sea_orm::{
+	Condition, ExprTrait, Set,
+	prelude::*,
+	query::*,
+	sea_query::{Expr, Func},
+};
 
 use crate::routers::kobo::sync_token::SyncToken;
-use stump_core::kobo::{entity::MediaWithMetadataAndReadingSessions, sync_types::*};
+use stump_core::{
+	kobo::{entity::MediaWithMetadataAndReadingSessions, sync_types::*},
+	media::format::kobo_extensions,
+};
+
+fn kobo_extension_condition() -> Condition {
+	let exts = kobo_extensions();
+	if exts.is_empty() {
+		Condition::all().add(Expr::val(false))
+	} else {
+		Condition::all()
+			.add(Expr::expr(Func::lower(Expr::col(media::Column::Extension))).is_in(exts))
+	}
+}
 
 pub struct KoboSync {
 	model: kobo_sync_session::Model,
@@ -81,8 +96,7 @@ impl KoboSync {
 		device_metadata: serde_json::Value,
 		previous_sync_at: Option<DateTimeWithTimeZone>,
 	) -> Result<Self, sea_orm::DbErr> {
-		let query = media::Entity::find_for_user(user)
-			.filter(media::Column::Extension.eq("epub"));
+		let query = media::Entity::find_for_user(user).filter(kobo_extension_condition());
 
 		let query = match previous_sync_at {
 			// load things created or modified since the last sync session
@@ -249,7 +263,7 @@ impl<'a> SyncPage<'a> {
 				&self.media_ids,
 				self.user,
 			)
-			.filter(media::Column::Extension.eq("epub"))
+			.filter(kobo_extension_condition())
 			.into_model::<MediaWithMetadataAndReadingSessions>()
 			.all(self.db)
 			.await?;

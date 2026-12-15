@@ -50,7 +50,8 @@ export default function UserSmartListLayout() {
 	// ^ the fallback is realistically fine, since they wouldn't otherwise
 	// have access to the node if not at least reader
 
-	// eslint-disable-next-line react-hooks/refs
+	// Create scoped store with default grouping from the list
+	// oxlint-disable-next-line react/refs
 	const store = useRef(
 		createSmartListViewStore({
 			defaultGrouping: list?.defaultGrouping,

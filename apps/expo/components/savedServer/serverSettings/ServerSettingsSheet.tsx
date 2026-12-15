@@ -16,6 +16,7 @@ export function ServerSettingsSheet({ activeServer, ...sheetProps }: Props) {
 	const colors = useColors()
 	const sheetRef = useRef<TrueSheet>(null)
 
+	// TODO: may need keyboard aware depending on which settings i pull from global
 	return (
 		<ServerSettingsProvider activeServer={activeServer}>
 			<SheetWithHeader
@@ -31,6 +32,7 @@ export function ServerSettingsSheet({ activeServer, ...sheetProps }: Props) {
 				}}
 				headerLeftButton={{ type: 'dismiss' }}
 				headerLabel="Server Settings"
+				style={{ paddingBottom: 0 }}
 			>
 				<ServerSettingsSheetContent />
 			</SheetWithHeader>

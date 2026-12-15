@@ -63,6 +63,8 @@ pub fn add_sessions_join_for_filter(
 					.into(),
 			)
 			.group_by(media::Column::Id)
+			.group_by(media_metadata::Column::Id)
+		// ^ secound group by is needed for postgres
 	} else {
 		query
 	}

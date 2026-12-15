@@ -287,7 +287,7 @@ const toArrangementInput = (arrangement: Section): ArrangementSectionInput => {
 	const config = match(arrangement)
 		.with(
 			{ config: { __typename: 'SystemArrangementConfig' } },
-			// eslint-disable-next-line @typescript-eslint/no-unused-vars
+			// oxlint-disable-next-line no-unused-vars
 			({ visible, config: { __typename: _, ...system } }) =>
 				({
 					visible,

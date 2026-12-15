@@ -3,6 +3,7 @@ import { Api, authDocument, OPDSAuthenticationDocument } from '@stump/sdk'
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { ServerErrorBoundary } from '~/components/error'
 import OPDSAuthDialog from '~/components/opds/OPDSAuthDialog'
 import { getOPDSInstance } from '~/lib/sdk/auth'
 import {
@@ -45,7 +46,7 @@ function Screen() {
 	const addInstanceToCache = useCacheStore((state) => state.addSDK)
 	const removeInstanceFromCache = useCacheStore((state) => state.removeSDK)
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const [sdk, setSDK] = useState<Api | null>(() => cachedInstance.current || null)
 	const [pendingAuthDoc, setPendingAuthDoc] = useState<OPDSAuthenticationDocument | null>(null)
 
@@ -137,4 +138,8 @@ function Screen() {
 			</SDKContext.Provider>
 		</StumpClientContextProvider>
 	)
+}
+
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+	return <ServerErrorBoundary error={error} onRetry={() => retry()} />
 }

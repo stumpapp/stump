@@ -10,7 +10,7 @@ use super::{smart_list_access_rule, smart_list_view, user};
 use crate::{
 	entity::user::AuthUser,
 	shared::{
-		enums::{AccessRole, EntityVisibility},
+		enums::{AccessRole, EntityVisibility, UserPermission},
 		ordering::{OrderDirection, OrderingField},
 	},
 };
@@ -224,6 +224,30 @@ impl Entity {
 				.add_option(get_access_condition_for_user(user, false, false))
 				.add(Column::Id.eq(id.to_string())),
 		)
+	}
+
+	/// Find a smart list the user is allowed to modify
+	pub fn find_by_id_for_update(user: &AuthUser, id: ID) -> Select<Self> {
+		let select = Entity::find().filter(Column::Id.eq(id.to_string()));
+		if user.has_permission(UserPermission::ManageServer) {
+			return select;
+		}
+
+		select.filter(
+			Condition::any()
+				.add(Column::CreatorId.eq(user.id.clone()))
+				.add(get_access_condition_base_rule(user, AccessRole::CoCreator)),
+		)
+	}
+
+	/// Find a smart list the user is allowed to delete
+	pub fn find_by_id_for_delete(user: &AuthUser, id: ID) -> Select<Self> {
+		let select = Entity::find().filter(Column::Id.eq(id.to_string()));
+		if user.has_permission(UserPermission::ManageServer) {
+			return select;
+		}
+
+		select.filter(Column::CreatorId.eq(user.id.clone()))
 	}
 }
 

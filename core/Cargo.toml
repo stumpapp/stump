@@ -40,13 +40,18 @@ serde-xml-rs = "0.6.0" # Support for XML serialization/deserialization
 serde_json.workspace = true
 serde_with.workspace = true
 simple_crypt.workspace = true
-schematic = { version = "0.20.5", default-features = false, features = ["config", "env", "toml", "validate"] }
+schematic = { version = "0.20.5", default-features = false, features = [
+	"config",
+	"env",
+	"toml",
+	"validate",
+] }
 strum.workspace = true
 tokio.workspace = true
 toml.workspace = true
 trash = "3.1.2"
 pdfium-render = { version = "0.9.1" }
-prefixed-api-key = { workspace = true}
+prefixed-api-key = { workspace = true }
 rayon = "1.10.0"
 regex.workspace = true
 ring = "0.17.8"
@@ -81,5 +86,5 @@ chrono.workspace = true
 libc = "0.2.152"
 
 [[bench]]
-name    = "bench_main"
+name = "bench_main"
 harness = false

@@ -142,6 +142,7 @@ pub struct User {
 	pub hashed_password: Option<String>,
 	pub permissions: Option<Vec<UserPermission>>,
 	pub oidc_groups: Option<String>,
+	pub is_locked: Option<bool>,
 }
 
 impl User {
@@ -167,7 +168,7 @@ impl User {
 				.as_ref()
 				.map(|groups| sea_orm::Set(Some(groups.clone())))
 				.unwrap_or(sea_orm::NotSet),
-			is_locked: sea_orm::Set(false),
+			is_locked: sea_orm::Set(self.is_locked.unwrap_or(false)),
 			..Default::default()
 		};
 

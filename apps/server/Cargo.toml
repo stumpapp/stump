@@ -46,11 +46,11 @@ apalis.workspace = true
 apalis-cron.workspace = true
 tempfile = "3.13.0"
 tower-http = { version = "0.5.2", features = [
-    "fs",
-    "cors",
-    "set-header",
-    "trace",
-    "compression-full",
+	"fs",
+	"cors",
+	"set-header",
+	"trace",
+	"compression-full",
 ] }
 thiserror.workspace = true
 time = "0.3.36"

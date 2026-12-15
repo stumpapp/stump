@@ -66,7 +66,6 @@
         "preferNativePdf": "Prefer Native PDF",
         "preferMinimalReader": "Prefer Minimal Reader",
         "disableDismissGesture": "Disable Dismiss Gesture",
-        "incognitoReading": "Incognito Reading",
         "maxPageViewingSeconds": {
           "label": "Page Viewing Seconds Limit",
           "errors": {
@@ -2916,6 +2915,7 @@
       "dismiss": "Dismiss",
       "download": "Download",
       "downloaded": "Downloaded",
+      "queued": "Queued",
       "downloads": "Downloads",
       "done": "Done",
       "enabled": "Enabled",

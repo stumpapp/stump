@@ -45,7 +45,7 @@ export function useSyncServerAvatars() {
 			buildSyncableServers()
 		},
 
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[serverIds],
 	)
 
@@ -75,7 +75,7 @@ export function useSyncServerAvatars() {
 				syncServerLogos(ids)
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[autoSyncableServers],
 	)
 }

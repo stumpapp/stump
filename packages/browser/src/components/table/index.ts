@@ -12,5 +12,5 @@ export { default as TableFooter } from './TableFooter'
 import { ColumnDef as ReactColumnDef } from '@tanstack/react-table'
 
 // Note: bug in the types for ColumnDef in @tanstack/react-table
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export type ColumnDef<T> = ReactColumnDef<T, any>

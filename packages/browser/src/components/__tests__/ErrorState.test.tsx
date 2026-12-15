@@ -44,10 +44,10 @@ describe('ErrorState', () => {
 		expect(consoleError).toHaveBeenCalledWith(error)
 	})
 
-	it('should fall back to a generic message without retry or details', () => {
+	it('should fall back to a generic message without retry or details', async () => {
 		render(<ErrorState title="Failed to Load" />, { wrapper: Wrapper })
 
-		expect(screen.getByText(/the error message was empty/i)).toBeInTheDocument()
+		expect(await screen.findByText(/the error message was empty/i)).toBeInTheDocument()
 		expect(screen.queryByRole('button')).not.toBeInTheDocument()
 	})
 })

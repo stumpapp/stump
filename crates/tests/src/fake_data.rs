@@ -137,8 +137,9 @@ impl Media {
 
 #[derive(Default)]
 pub struct User {
-	username: String,
-	hashed_password: Option<String>,
+	pub username: String,
+	pub hashed_password: Option<String>,
+	pub is_locked: Option<bool>,
 }
 
 impl User {
@@ -156,7 +157,7 @@ impl User {
 				self.hashed_password.clone().unwrap_or("".to_string()),
 			),
 			is_server_owner: sea_orm::Set(true),
-			is_locked: sea_orm::Set(false),
+			is_locked: sea_orm::Set(self.is_locked.unwrap_or(false)),
 			..Default::default()
 		};
 

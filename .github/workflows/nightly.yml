@@ -24,11 +24,23 @@ jobs:
         with:
           base: 'nightly'
           filters: |
-            apps: ./apps/**
+            apps:
+              - './apps/server/**'
+              - './apps/web/**'
             core: ./core/**
             crates: ./crates/**
             docker: ./docker/**
             packages: ./packages/**
+            build-inputs:
+              - './.cargo/**'
+              - './.dockerignore'
+              - './.yarn/**'
+              - './.yarnrc.yml'
+              - './Cargo.lock'
+              - './Cargo.toml'
+              - './package.json'
+              - './rust-toolchain.toml'
+              - './yarn.lock'
             workflow:
               - './.github/workflows/nightly.yml'
               - './.github/actions/**'

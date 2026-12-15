@@ -95,7 +95,7 @@ export default function Screen() {
 		prefetch(id)
 	}, [id, prefetch])
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const store = useRef(createSeriesFilterStore()).current
 	const { filters, sort, resetFilters } = useStore(
 		store,

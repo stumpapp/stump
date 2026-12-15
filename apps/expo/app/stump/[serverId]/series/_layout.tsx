@@ -12,7 +12,7 @@ export default function Screen() {
 	const { t } = useTranslate()
 	const animationEnabled = usePreferencesStore((state) => !state.reduceAnimations)
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const seriesListStore = useRef(createSeriesFilterStore()).current
 
 	// i had to wrap the entire stack because wrapping an individual stack seemed to cause issues,

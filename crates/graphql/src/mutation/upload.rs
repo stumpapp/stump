@@ -836,6 +836,7 @@ fn validate_zip_file(zip_file: &mut ZipFile) -> Result<()> {
 		"application/zip",
 		"application/vnd.comicbook+zip",
 		"application/vnd.comicbook-rar",
+		"application/vnd.rar",
 		"application/epub+zip",
 		"application/pdf",
 		"application/xml",
@@ -865,11 +866,11 @@ fn validate_zip_file(zip_file: &mut ZipFile) -> Result<()> {
 		).into());
 	}
 
-	// Read first five bytes from which to infer content type
-	let mut magic_bytes = [0u8; 5];
-	zip_file
-		.read_exact(&mut magic_bytes)
-		.map_err(|_| "Failed to read first five bytes of zip file.".to_string())?;
+	let mut magic_bytes = Vec::with_capacity(16);
+	(&mut *zip_file)
+		.take(16)
+		.read_to_end(&mut magic_bytes)
+		.map_err(|_| "Failed to read magic bytes from zip file.".to_string())?;
 
 	let inferred_type = infer::get(&magic_bytes)
 		.ok_or(format!(
@@ -897,6 +898,7 @@ fn validate_book_file(value: &mut UploadValue) -> Result<()> {
 		"application/zip",
 		"application/vnd.comicbook+zip",
 		"application/vnd.comicbook-rar",
+		"application/vnd.rar",
 		"application/epub+zip",
 		"application/pdf",
 	];
@@ -917,7 +919,7 @@ fn validate_book_file(value: &mut UploadValue) -> Result<()> {
 	let file = &mut value.content;
 	let magic_bytes = BufReader::new(&*file)
 		.bytes()
-		.take(5)
+		.take(16)
 		.collect::<Result<Vec<_>, _>>()?;
 	file.rewind()?;
 
@@ -1073,6 +1075,8 @@ fn get_series_path(
 
 #[cfg(test)]
 mod tests {
+	use std::fs::File;
+
 	use super::*;
 	use models::shared::enums::FileStatus;
 
@@ -1091,6 +1095,18 @@ mod tests {
 			thumbnail_meta: None,
 			thumbnail_path: None,
 		}
+	}
+
+	#[test]
+	fn test_validate_book_file_accepts_rar() {
+		let mut value = UploadValue {
+			filename: "book.cbr".to_string(),
+			content_type: None,
+			content: File::open(::tests::fixtures::get_test_rar_path())
+				.expect("should be able to open the test rar"),
+		};
+
+		validate_book_file(&mut value).expect("valid RAR should pass upload validation");
 	}
 
 	#[test]

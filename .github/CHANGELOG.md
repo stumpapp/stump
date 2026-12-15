@@ -1,3 +1,90 @@
+<a name="0.1.16"></a>
+## 0.1.16 (2026-12-15)
+
+### Added
+
+- 👷‍♂️ Narrow nightly builds to only when actually needed [[8f47ba5](https://github.com/stumpapp/stump/commit/8f47ba5f63fb49e2a09cae1e5f7e14303b1e1cf6)]
+
+### Fixed
+
+- 🐛 Align @types/react-dom so react-router is not bundled twice ([#1596](https://github.com/stumpapp/stump/issues/1596)) [[f608464](https://github.com/stumpapp/stump/commit/f6084644d2d859d27b997c5eb1e4b3f07661e0bb)]
+
+### Miscellaneous
+
+- 🔀 Merge remote-tracking branch &#x27;origin/main&#x27; into nightly [[a75bd0b](https://github.com/stumpapp/stump/commit/a75bd0b03568eed16957328933b000c76090bad7)]
+
+
+<a name="0.1.15"></a>
+## 0.1.15 (2026-12-14)
+
+### Added
+
+- 🔊 Adjust verbosity for API errors [[5fb50e0](https://github.com/stumpapp/stump/commit/5fb50e0bb3109c9567a94646c8d24190466d5a61)]
+- ✨ (expo): Add incognito reading modes ([#1551](https://github.com/stumpapp/stump/issues/1551)) [[cb26f13](https://github.com/stumpapp/stump/commit/cb26f130b2a73e1f9f9f4d7686bba9cc4a56f7f1)]
+- 🔊 Instrument  at trace level [[9643f0d](https://github.com/stumpapp/stump/commit/9643f0d3e945d9677713b5479c0e67891bb0127f)]
+- ✨ (expo): Add compact mode to expo epub reader ([#1549](https://github.com/stumpapp/stump/issues/1549)) [[79fa61a](https://github.com/stumpapp/stump/commit/79fa61af81bc1aff710e0ad53081ad4964c0f75c)]
+- ✅ Ignore subpath doc comment test [[ac42693](https://github.com/stumpapp/stump/commit/ac42693eaafa527ebb6c305ac73f751aa80a8340)]
+- ✨ Add subpath support for reverse proxy ([#1522](https://github.com/stumpapp/stump/issues/1522)) [[b0d1882](https://github.com/stumpapp/stump/commit/b0d1882875413fedeb58f92b0996938ab725227a)]
+- ✨ Metadata-based libraries ([#1495](https://github.com/stumpapp/stump/issues/1495)) [[c519cd2](https://github.com/stumpapp/stump/commit/c519cd29ea2cda274ac87490f86a142c263acea5)]
+- ✅ Fix doc comment test and flaky watcher test [[f4d39de](https://github.com/stumpapp/stump/commit/f4d39debd5a0fee5b3bf92111b452c7decac4a92)]
+
+### Changed
+
+- 🔧 (expo): Dedupe tanstack and react in metro.config [[1794723](https://github.com/stumpapp/stump/commit/1794723029d401262d2397abd2b553aa0fa165a0)]
+- ⬆️ Update &#x60;css-select&#x60; [[312b17e](https://github.com/stumpapp/stump/commit/312b17ed92a4cee8035bc97cfe1e8c74ef2d42ce)]
+- ♻️ Expo polish walkthrough ([#1570](https://github.com/stumpapp/stump/issues/1570)) [[f631389](https://github.com/stumpapp/stump/commit/f631389834c9c0f1aa232471add0ca5a1715dad3)]
+- ⬆️ Bump cachix/install-nix-action from 31.11.3 to 32.1.0 ([#1567](https://github.com/stumpapp/stump/issues/1567)) [[bbe6bcc](https://github.com/stumpapp/stump/commit/bbe6bcca6e11bb0a96a783e6825f8fc852f9f0cf)]
+- ⬆️ Bump actions/upload-artifact from 7.0.1 to 7.0.2 ([#1565](https://github.com/stumpapp/stump/issues/1565)) [[2f6f6f9](https://github.com/stumpapp/stump/commit/2f6f6f970e15408efb50a8c98abc25307cede9fb)]
+- ⬆️ Bump react-native-keyboard-controller from 1.22.7 to 1.24.0 ([#1563](https://github.com/stumpapp/stump/issues/1563)) [[64a190c](https://github.com/stumpapp/stump/commit/64a190c138aa3b95b5b4ff9f677fe5404315e822)]
+- ⬆️ Bump @hookform/resolvers from 7.0.1 to 7.0.9 ([#1562](https://github.com/stumpapp/stump/issues/1562)) [[8c3e3c3](https://github.com/stumpapp/stump/commit/8c3e3c3884d2c154a6b7deff084a58978bb50641)]
+- 🔧 Switch sea-orm to rustls ([#1556](https://github.com/stumpapp/stump/issues/1556)) [[5f56e2a](https://github.com/stumpapp/stump/commit/5f56e2acc32c86befd86c06b99202f376c5a19ff)]
+- 🔧 Mark wifi hardware as optional on Android [[1afb976](https://github.com/stumpapp/stump/commit/1afb976137586f2b239310992cd811d5b8f8ae8c)]
+- ♻️ Change page titles order ([#1536](https://github.com/stumpapp/stump/issues/1536)) [[5837b55](https://github.com/stumpapp/stump/commit/5837b55c4fe9e861e0b67a189f7bc8eddfccf266)]
+
+### Removed
+
+- 🔇 Downgrade loud noisy scheme-missing log to trace [[148912d](https://github.com/stumpapp/stump/commit/148912de2962d65362b1426eea868fec98caf42d)]
+
+### Fixed
+
+- 🐛 (postgres): Fix a collection of failing Postgres queries ([#1589](https://github.com/stumpapp/stump/issues/1589)) [[1acde3e](https://github.com/stumpapp/stump/commit/1acde3e27c557780417b7e490f6a54e95ce103d6)]
+- 💚 Fix docker arm64 builds ([#1584](https://github.com/stumpapp/stump/issues/1584)) [[5704576](https://github.com/stumpapp/stump/commit/57045762b33f7541d9cbecc25bfcfc8bb3bf64ab)]
+- 🐛 (core): Enforce declared and remaining byte bounds in EPUB search ([#1582](https://github.com/stumpapp/stump/issues/1582)) [[0eaad64](https://github.com/stumpapp/stump/commit/0eaad645f818d1255b62be8965da7e807bf1141f)]
+- 🐛 Fix content inference for RAR files during upload [[78ade0b](https://github.com/stumpapp/stump/commit/78ade0b53e982054cd542bcaaa565c4b8b292051)]
+- 🐛 Include the base path in OPDS v1.2 page streaming links ([#1574](https://github.com/stumpapp/stump/issues/1574)) [[6ed7a67](https://github.com/stumpapp/stump/commit/6ed7a67d7b5fb3ac9bb5276bcfd4662518cda09c)]
+- 🐛 (postgres): Add explicit on-conflict target in metadata upserts [[dedb15a](https://github.com/stumpapp/stump/commit/dedb15a19bb319f63a9fcaac7662aaa642b6d39d)]
+- 🐛 Fix OPDS v1.2 page streaming with API keys [[cbf4295](https://github.com/stumpapp/stump/commit/cbf4295d9330e606ece3c727e2d06a731cb426de)]
+- 🐛 (expo): Fix config to allow imports of CBZs and ZIPs [[fb07449](https://github.com/stumpapp/stump/commit/fb074494f926e9c9d797b213c67a9ab35d7bf5b1)]
+
+### Security
+
+- 🔒 Revoke deleted and locked users&#x27; access [[10f4419](https://github.com/stumpapp/stump/commit/10f44194a6ce4d2c90fe9fcc78a9d556fb7c5dbc)]
+- 🔒 Fix smart list update/delete mutations [[319fd82](https://github.com/stumpapp/stump/commit/319fd8208853dda7d58f9eaa71ac8468329df854)]
+- 🔒 (graphql): scope series queries to the authenticated user [[b120c6a](https://github.com/stumpapp/stump/commit/b120c6a4148d7ba23655ba8957243d4eb8e128ed)]
+- 🔒 Scope book club book resolvers to user access [[3efad3d](https://github.com/stumpapp/stump/commit/3efad3d4c9347c4b2129ae64e43255d921d5329d)]
+- 🔒 Sanitize Markdown preview HTML [[8408227](https://github.com/stumpapp/stump/commit/84082272709f72530d96919933447ef583e3c681)]
+- 🔒 Prevent OIDC login from sending tokens to other sites [[51547cc](https://github.com/stumpapp/stump/commit/51547cccf7276d70bff420084ea02e284876726a)]
+
+### Miscellaneous
+
+- 📝 Update SECURITY.md [[f97bce6](https://github.com/stumpapp/stump/commit/f97bce61bc34e2fe9f0b3dea1ebf86461556d4fa)]
+- 🌐 Update Dutch translation [[936f1c6](https://github.com/stumpapp/stump/commit/936f1c6af61528f43ac21309823eea6dbff16f50)]
+- 🌐 Update Slovak translation [[3b3f303](https://github.com/stumpapp/stump/commit/3b3f30365e9011a25f253c38800aebe96a0abfb2)]
+- 🌐 Update French translation [[64c62b5](https://github.com/stumpapp/stump/commit/64c62b5173f604ac208bc8de34913a0e213bf2c0)]
+- 🔀 Merge pull request [#1575](https://github.com/stumpapp/stump/issues/1575) from stumpapp/weblate-stump-stump [[732c7ab](https://github.com/stumpapp/stump/commit/732c7abfd2021a0344e1e3597bc275e7d575dfe6)]
+- 🧑‍💻 Migrate to Oxlint, Oxfmt, and modern Yarn ([#1583](https://github.com/stumpapp/stump/issues/1583)) [[1b3d055](https://github.com/stumpapp/stump/commit/1b3d0553865cc9d8b9913fe7d92fe21554b5666d)]
+- 🔀 Merge remote-tracking branch &#x27;origin/nightly&#x27; into nightly [[b280324](https://github.com/stumpapp/stump/commit/b280324fe98ca6dc0d92c1777b46f3dd57d193ef)]
+- 🌐 Update Dutch translation [[61dbada](https://github.com/stumpapp/stump/commit/61dbada38ef3f5ab836dcd99f6ebeb4388b8bcfb)]
+- 🌐 Update Dutch translation [[76b8456](https://github.com/stumpapp/stump/commit/76b8456df0517d59be87bca46cbacc4c4c7b5155)]
+- 🌐 Update Dutch translation [[8ff37da](https://github.com/stumpapp/stump/commit/8ff37dabfc5ccf8498b7586ac0d65eb30811c030)]
+- 🌐 Update French translation [[9cad771](https://github.com/stumpapp/stump/commit/9cad771a0ae3b0313d505bc00bc35c33133f13ee)]
+- 🔀 Merge pull request [#1535](https://github.com/stumpapp/stump/issues/1535) from stumpapp/weblate-stump-stump [[702ca1e](https://github.com/stumpapp/stump/commit/702ca1e4e483a2a8b518f6303518d1bd1dcf6ab6)]
+- 🩹 (expo): Show queued state in download button ([#1541](https://github.com/stumpapp/stump/issues/1541)) [[6482abb](https://github.com/stumpapp/stump/commit/6482abbc145b995fbdc546b4aa7506c7da90eef1)]
+-  👷 Add Android APK build ([#1546](https://github.com/stumpapp/stump/issues/1546)) [[f5be03e](https://github.com/stumpapp/stump/commit/f5be03e5e8fce70ad86b2dbbf48718935c808bfc)]
+- 🔀 Merge remote-tracking branch &#x27;origin/main&#x27; into nightly [[bc32ab4](https://github.com/stumpapp/stump/commit/bc32ab4288438c741e46eecfffc3ff258221e3e9)]
+- 🔀 Merge remote-tracking branch &#x27;origin/main&#x27; into nightly [[1a71388](https://github.com/stumpapp/stump/commit/1a71388b6f05d5fc265bd78a1d6b0584f99fe47c)]
+
+
 <a name="0.1.14"></a>
 ## 0.1.14 (2026-11-18)
 

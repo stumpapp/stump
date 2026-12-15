@@ -309,7 +309,7 @@ export default function ReadiumWebReader({ id, isIncognito }: Props) {
 		open()
 
 		return () => abort.abort()
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 	}, [id, sdk, isIncognito, t])
 
 	const updateProgress = useCallback(
@@ -411,7 +411,7 @@ export default function ReadiumWebReader({ id, isIncognito }: Props) {
 				queryClient.invalidateQueries({ queryKey: ['keepReading'], exact: false }),
 			])
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 	}, [id, isIncognito])
 
 	const opened = openState.status === 'ready' ? openState.opened : null

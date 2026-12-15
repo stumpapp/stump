@@ -427,6 +427,24 @@
 						},
 						"processingRequired": "Het verwerken van metadata is vereist om een bibliotheek te organiseren via metadata"
 					}
+				},
+				"viewOptions": {
+					"label": "Weergaveopties",
+					"defaultTab": {
+						"label": "Standaardtabblad",
+						"description": "Het tabblad dat wordt geopend wanneer je de bibliotheek opent",
+						"options": {
+							"BOOKS": "Boeken",
+							"SERIES": "Serie"
+						}
+					},
+					"hideSeries": {
+						"label": "Series Tabblad Verbergen",
+						"description": "Verberg het series tabblad in de navigatie van de bibliotheek"
+					},
+					"skipBookOverview": {
+						"label": "Boekoverzicht overslaan"
+					}
 				}
 			}
 		},

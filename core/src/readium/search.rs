@@ -317,9 +317,14 @@ pub fn search_epub(
 			break;
 		}
 
+		let remaining_budget =
+			EPUB_SEARCH_MAX_DECOMPRESSED_BYTES.saturating_sub(bytes_scanned);
+		let max_bytes = uncompressed
+			.min(EPUB_SEARCH_MAX_ITEM_BYTES)
+			.min(remaining_budget);
+
 		let bytes =
-			match read_zip_entry_bounded(&mut archive, entry_index, uncompressed, cancel)
-			{
+			match read_zip_entry_bounded(&mut archive, entry_index, max_bytes, cancel) {
 				Ok(bytes) => bytes,
 				Err(EpubSearchError::Cancelled) => {
 					return Err(EpubSearchError::Cancelled);
@@ -492,11 +497,11 @@ fn find_zip_index(indices: &ZipEntryIndices, path: &str) -> Option<usize> {
 fn read_zip_entry_bounded<R: Read + std::io::Seek>(
 	archive: &mut ZipArchive<R>,
 	index: usize,
-	expected_size: usize,
+	max_bytes: usize,
 	cancel: &CancellationToken,
 ) -> Result<Vec<u8>, EpubSearchError> {
 	let mut file = archive.by_index(index).map_err(ReadiumError::from)?;
-	let mut buf = Vec::with_capacity(expected_size.min(EPUB_SEARCH_MAX_ITEM_BYTES));
+	let mut buf = Vec::with_capacity(max_bytes.min(EPUB_SEARCH_MAX_ITEM_BYTES));
 	let mut chunk = [0u8; EPUB_SEARCH_READ_CHUNK_SIZE];
 	loop {
 		if cancel.is_cancelled() {
@@ -506,9 +511,9 @@ fn read_zip_entry_bounded<R: Read + std::io::Seek>(
 		if n == 0 {
 			break;
 		}
-		if buf.len() + n > expected_size.max(EPUB_SEARCH_MAX_ITEM_BYTES) {
+		if buf.len() + n > max_bytes {
 			return Err(ReadiumError::EpubRead(
-				"spine item exceeded declared size while reading".to_string(),
+				"spine item exceeded byte bound while reading".to_string(),
 			)
 			.into());
 		}
@@ -928,5 +933,35 @@ mod tests {
 	fn validate_rejects_short_query() {
 		let err = EpubSearchOptions::new("a").validate().unwrap_err();
 		assert!(matches!(err, EpubSearchError::InvalidQueryLength { .. }));
+	}
+
+	#[test]
+	fn read_zip_entry_bounded_enforces_max_bytes() {
+		use std::io::{Cursor, Write};
+
+		let payload = vec![b'a'; 256];
+		let mut raw = Cursor::new(Vec::new());
+		{
+			let mut zip = zip::ZipWriter::new(&mut raw);
+			let options = zip::write::FileOptions::<()>::default();
+			zip.start_file("chapter.xhtml", options)
+				.expect("start zip entry");
+			zip.write_all(&payload).expect("write zip entry");
+			zip.finish().expect("finish zip");
+		}
+		raw.set_position(0);
+
+		let mut archive = ZipArchive::new(raw).expect("open zip archive");
+		let cancel = CancellationToken::new();
+
+		let err = read_zip_entry_bounded(&mut archive, 0, 64, &cancel).unwrap_err();
+		assert!(matches!(
+			err,
+			EpubSearchError::File(ReadiumError::EpubRead(_))
+		));
+
+		let bytes =
+			read_zip_entry_bounded(&mut archive, 0, 256, &cancel).expect("within bound");
+		assert_eq!(bytes, payload);
 	}
 }

@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { useFullscreen } from 'rooks'
 
+import { silenceConsoleError } from '@/__mocks__/console'
 import { usePaths } from '@/paths'
 import { useBookPreferences } from '@/scenes/book/reader/useBookPreferences'
 
@@ -35,6 +36,8 @@ vi.mock('../TimerMenu', () => ({
 }))
 
 describe('ReaderHeader', () => {
+	silenceConsoleError()
+
 	beforeEach(() => {
 		vi.mocked(useFullscreen).mockReturnValue({
 			disableFullscreen: vi.fn(async () => undefined),

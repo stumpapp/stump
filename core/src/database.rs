@@ -72,6 +72,7 @@ pub async fn connect(config: &StumpConfig) -> Result<DatabaseConnection, CoreErr
 	let connection_url = resolve_database_url(config);
 
 	let connection = if connection_url.starts_with("sqlite://") {
+		tracing::debug!("SQLite connection detected");
 		let options = SqliteConnectOptions::from_str(&connection_url)
 			.map_err(|e| {
 				CoreError::InternalError(format!("Invalid SQLite connection string: {e}"))
@@ -93,6 +94,7 @@ pub async fn connect(config: &StumpConfig) -> Result<DatabaseConnection, CoreErr
 			})?;
 		SqlxSqliteConnector::from_sqlx_sqlite_pool(pool)
 	} else {
+		tracing::debug!("Postgres connection detected");
 		// TODO(postgres): tune for postgres
 		let connect_options = sea_orm::ConnectOptions::new(connection_url)
 			.acquire_timeout(Duration::from_secs(config.db_timeout_secs))

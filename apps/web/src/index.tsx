@@ -22,7 +22,7 @@ function registerServiceWorkerWhenIdle() {
 	}
 
 	if (document.readyState === 'complete') {
-		// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+		// oxlint-disable-next-line no-unused-expressions
 		'requestIdleCallback' in globalThis
 			? globalThis.requestIdleCallback(doRegister)
 			: globalThis.setTimeout(doRegister, 0)
@@ -32,7 +32,7 @@ function registerServiceWorkerWhenIdle() {
 	globalThis.addEventListener(
 		'load',
 		() => {
-			// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+			// oxlint-disable-next-line no-unused-expressions
 			'requestIdleCallback' in globalThis
 				? globalThis.requestIdleCallback(doRegister)
 				: globalThis.setTimeout(doRegister, 0)

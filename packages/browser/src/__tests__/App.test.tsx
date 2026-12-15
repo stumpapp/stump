@@ -2,6 +2,8 @@ import type { UserPreferences } from '@stump/graphql'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
+import { silenceConsoleError } from '@/__mocks__/console'
+
 import StumpWebClient from '../App'
 import { useUserStore } from '../stores'
 
@@ -15,15 +17,7 @@ vi.mock('../AppRouter', () => ({
 }))
 
 describe('StumpWebClient', () => {
-	const originalError = console.error
-
-	beforeAll(() => {
-		console.error = vi.fn()
-	})
-
-	afterAll(() => {
-		console.error = originalError
-	})
+	silenceConsoleError()
 
 	afterEach(() => {
 		useUserStore.getState().setUserPreferences(null)

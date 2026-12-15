@@ -57,9 +57,20 @@ impl BookClubBook {
 			return Ok(None);
 		};
 
+		let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
-		let model = media::ModelWithMetadata::find_by_id(book_entity_id.clone())
+		// TODO(book-club): this is rather awkward UX but i am not sure how to address it really,
+		// the way i see it there are two options:
+		// - keep a somewhat awk ux for a member who cannot access e.g. the current or a prior book, effectively
+		//   disabling their participation until they can access the next or whatever
+		// - have some sort of merged access for the entire club so any member cannot add a book that is inaccessible
+		//   to another, but ofc outside the fact that that is super complex as-is it does not account for
+		//   the scenario of a book being active and then a member is added who lacks access to it
+		// stump club features aren't really designed for this, like other platforms (like fable) there is no
+		// concept of "user cannot access book"
+		let model = media::ModelWithMetadata::find_for_user(user)
+			.filter(media::Column::Id.eq(book_entity_id.clone()))
 			.into_model::<media::ModelWithMetadata>()
 			.one(conn)
 			.await?;

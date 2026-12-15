@@ -43,7 +43,7 @@ export default function CreateOrAddToScheduleForm() {
 	const books = useWatch({ control: form.control, name: 'books' })
 
 	const handleSubmit = (data: Schema) => {
-		// eslint-disable-next-line no-console
+		// oxlint-disable-next-line no-console
 		console.debug(data)
 	}
 

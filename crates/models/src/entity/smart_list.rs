@@ -228,6 +228,33 @@ impl Entity {
 				.add(Column::Id.eq(id.to_string())),
 		)
 	}
+
+	/// Find a smart list the user is allowed to modify
+	pub fn find_by_id_for_update(user: &AuthUser, id: ID) -> Select<Self> {
+		let select = Entity::find().filter(Column::Id.eq(id.to_string()));
+		if user.is_server_owner {
+			return select;
+		}
+
+		select.filter(
+			Condition::any()
+				.add(Column::CreatorId.eq(user.id.clone()))
+				.add(get_access_condition_base_rule(
+					user,
+					SmartListAccessRole::CoCreator,
+				)),
+		)
+	}
+
+	/// Find a smart list the user is allowed to delete
+	pub fn find_by_id_for_delete(user: &AuthUser, id: ID) -> Select<Self> {
+		let select = Entity::find().filter(Column::Id.eq(id.to_string()));
+		if user.is_server_owner {
+			return select;
+		}
+
+		select.filter(Column::CreatorId.eq(user.id.clone()))
+	}
 }
 
 #[cfg(test)]

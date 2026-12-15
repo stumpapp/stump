@@ -5,6 +5,8 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComponentProps } from 'react'
 
+import { silenceConsoleError } from '@/__mocks__/console'
+
 import CreateOrUpdateEmailerForm, {
 	CreateOrUpdateEmailerFormFragment,
 } from '../CreateOrUpdateEmailerForm'
@@ -67,13 +69,7 @@ const Subject = ({ existingNames = [], ...props }: SubjectProps) => (
 
 describe('CreateOrUpdateEmailerForm', () => {
 	// TODO: fix the select component emitting a warning about defaultValue vs value
-	const originalError = console.error.bind(console.error)
-	beforeAll(() => {
-		console.error = vi.fn()
-	})
-	afterAll(() => {
-		console.error = originalError
-	})
+	silenceConsoleError()
 
 	beforeEach(() => {
 		vi.clearAllMocks()

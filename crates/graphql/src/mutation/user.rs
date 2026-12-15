@@ -15,7 +15,7 @@ use async_graphql::{Context, ID, Object, Result, Upload};
 use chrono::Utc;
 use models::{
 	entity::{
-		age_restriction, session,
+		age_restriction, api_key, refresh_token, session,
 		user::{self, AuthUser},
 		user_login_activity, user_preferences,
 	},
@@ -339,7 +339,9 @@ impl UserMutation {
 		} else {
 			let mut active_model = existing_user.into_active_model();
 			active_model.deleted_at = Set(Some(chrono::Utc::now().into()));
-			active_model.update(conn).await?.try_into_model()?
+			let updated = active_model.update(conn).await?.try_into_model()?;
+			revoke_user_credentials(id.to_string(), true, conn).await?;
+			updated
 		};
 
 		tracing::debug!(?deleted_user, "Deleted user");
@@ -379,8 +381,7 @@ impl UserMutation {
 		active_model.is_locked = Set(lock);
 
 		if lock {
-			// Delete all sessions for this user if they are being locked
-			remove_all_session_for_user(id.to_string(), conn).await?;
+			revoke_user_credentials(id.to_string(), false, conn).await?;
 		}
 
 		let updated_user = active_model.update(conn).await?;
@@ -488,6 +489,28 @@ async fn remove_all_session_for_user(
 
 	tracing::debug!(?removed_sessions, "Removed sessions for user");
 	Ok(removed_sessions)
+}
+
+// TODO: move into services mod
+
+/// Revoke a user's sessions and refresh tokens, and optionally their API keys
+async fn revoke_user_credentials(
+	id: String,
+	include_api_keys: bool,
+	conn: &DatabaseConnection,
+) -> Result<()> {
+	remove_all_session_for_user(id.clone(), conn).await?;
+	refresh_token::Entity::delete_many()
+		.filter(refresh_token::Column::UserId.eq(id.clone()))
+		.exec(conn)
+		.await?;
+	if include_api_keys {
+		api_key::Entity::delete_many()
+			.filter(api_key::Column::UserId.eq(id))
+			.exec(conn)
+			.await?;
+	}
+	Ok(())
 }
 
 async fn update_user_preferences_by_id(

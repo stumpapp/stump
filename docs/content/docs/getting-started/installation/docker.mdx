@@ -3,7 +3,7 @@ title: Docker
 description: Installing Stump using Docker
 ---
 
-import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs'
 
 <Callout type="info">
 By default, the entrypoint uses `PUID` and `PGID` to set the identity Stump runs as. You can set these to the user and group that should own your config and data directories.
@@ -43,6 +43,7 @@ The instructions for both options are provided below
           - STUMP_CONFIG_DIR=/config
         restart: unless-stopped
     ```
+
   </Tab>
   <Tab value="CLI">
       ```bash copy
@@ -103,16 +104,8 @@ Below is a reference for some of the parameters used in this section:
 ## Start the container
 
 <Tabs items={['Compose', 'CLI']}>
-  <Tab value="Compose">
-    ```bash copy
-    docker compose up -d
-    ```
-  </Tab>
-  <Tab value="CLI">
-    ```bash copy
-    docker start stump
-    ```
-  </Tab>
+	<Tab value="Compose">```bash copy docker compose up -d ```</Tab>
+	<Tab value="CLI">```bash copy docker start stump ```</Tab>
 </Tabs>
 
 ## Update the container
@@ -120,20 +113,9 @@ Below is a reference for some of the parameters used in this section:
 When a new image is available, you can update your container using these commands:
 
 <Tabs items={['Compose', 'CLI']}>
-  <Tab value="Compose">
-    ```bash copy
-    docker compose pull stump
-    docker compose up -d
-    ```
-  </Tab>
-  <Tab value="CLI">
-    ```bash copy
-    docker pull aaronleopold/stump:latest
-    docker restart stump
-    ```
-  </Tab>
+	<Tab value="Compose">```bash copy docker compose pull stump docker compose up -d ```</Tab>
+	<Tab value="CLI">```bash copy docker pull aaronleopold/stump:latest docker restart stump ```</Tab>
 </Tabs>
-
 
 ## Monitoring
 

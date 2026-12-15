@@ -69,7 +69,7 @@ export default function Screen() {
 	} = useActiveServer()
 	const initialFilters = useInitialBookFilters()
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	const store = useRef(createBookFilterStore(initialFilters)).current
 
 	const { filters, sort, resetFilters } = useStore(

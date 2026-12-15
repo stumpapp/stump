@@ -2,8 +2,7 @@
 title: Migrate to 0.1.0
 ---
 
-import { Step, Steps } from 'fumadocs-ui/components/steps';
-
+import { Step, Steps } from 'fumadocs-ui/components/steps'
 
 <Callout title="💥 Breaking Changes">
 	See the [original announcement](https://github.com/stumpapp/stump/discussions/634) for more
@@ -54,6 +53,7 @@ I should also note that if you don't have a complicated setup, and you don't car
 ### Backup Your Data
 
 Before proceeding with the migration, ensure you have a complete backup of your Stump database. This is crucial in case anything goes wrong during the migration process.
+
 </Step>
 
 <Step>
@@ -79,6 +79,7 @@ A few suggestions:
 
 - If your existing setup uses `latest` alias for the Docker image, pin it to `0.0.12` instead to avoid accidental upgrades
 - Make sure to fully stop your existing Stump instance before starting the new one (even though they are isolated)
+
 </Step>
 
 <Step>
@@ -87,6 +88,7 @@ A few suggestions:
 Start the new Stump instance to allow it to create all the fresh configs and database files. Once you see the startup messages in the logs, fully stop the instance.
 
 Be sure your old Stump instance is fully stopped as well. At this point, you can copy over your old instance's `stump.db` file into the new instance's config directory as `stump-legacy.db` (or any other name you prefer, just not `stump.db`). You may also mount is separately if preferred.
+
 </Step>
 
 <Step>
@@ -101,6 +103,7 @@ Download the `backfill.sql` script from the [release page for 0.1.0](https://git
 If you continue with this guide, you will not need to make **any** edits to this script file. The migration tool will handle executing the sql for you.
 
 If you would prefer to attempt to run the migration manually, please carefully review the script instructions. The important part is that you will need to replace the placeholders at the top of the script with your actual database paths.
+
 </Step>
 
 <Step>

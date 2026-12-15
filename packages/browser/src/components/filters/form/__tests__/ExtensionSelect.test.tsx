@@ -20,10 +20,10 @@ function TestSubject() {
 }
 
 describe('ExtensionSelect', () => {
-	it('renders localized copy, preserves format names, and updates the form value', () => {
+	it('renders localized copy, preserves format names, and updates the form value', async () => {
 		render(<TestSubject />)
 
-		const select = screen.getByRole('combobox')
+		const select = await screen.findByRole('combobox')
 		expect(screen.getByText('Extension')).toBeInTheDocument()
 		expect(
 			within(select)

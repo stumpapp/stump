@@ -9,7 +9,10 @@ use axum::{
 	response::{IntoResponse, Redirect, Response},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use graphql::data::{AuthContext, ServiceContext};
+use graphql::{
+	data::{AuthContext, ServiceContext},
+	error_message::FORBIDDEN_ACTION,
+};
 use models::{
 	entity::{
 		api_key::{self, APIKeyWithUser},
@@ -265,6 +268,11 @@ pub async fn validate_api_key(
 		.await?
 		.ok_or(APIError::Unauthorized)?;
 
+	if user.is_locked {
+		tracing::error!(user_id = %user.id, "Locked user attempted to use an API key");
+		return Err(APIError::Forbidden(FORBIDDEN_ACTION.to_string()));
+	}
+
 	let api_key_permissions = api_key.permissions.clone();
 
 	// Note: we check as a precaution. If a user had the permission revoked, that logic should also
@@ -327,6 +335,7 @@ async fn handle_bearer_auth(
 
 	let fetched_user = user::LoginUser::find()
 		.filter(user::Column::Id.eq(user_id.clone()))
+		.filter(user::Column::DeletedAt.is_null())
 		.into_model::<user::LoginUser>()
 		.one(conn)
 		.await?;
@@ -371,6 +380,7 @@ async fn handle_basic_auth(
 
 	let fetched_user = user::LoginUser::find()
 		.filter(user::Column::Username.eq(decoded_credentials.username.clone()))
+		.filter(user::Column::DeletedAt.is_null())
 		.into_model::<user::LoginUser>()
 		.one(conn)
 		.await?;

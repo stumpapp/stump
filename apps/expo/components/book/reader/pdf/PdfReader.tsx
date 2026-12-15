@@ -196,7 +196,7 @@ export default function PdfReader({
 				setLocalUri(null)
 			}
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[],
 	)
 
@@ -204,7 +204,7 @@ export default function PdfReader({
 		() => {
 			store.storeBook(book)
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[book.id],
 	)
 

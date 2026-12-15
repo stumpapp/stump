@@ -24,11 +24,9 @@ export default function RouteLoadingIndicator() {
 	}, [platform])
 
 	useEffect(() => {
-		let timeout: NodeJS.Timeout
 		// loader doesn't need to start immediately, if it only takes 100ms to load i'd rather
 		// not show it at all than a quick flash
-		// eslint-disable-next-line prefer-const
-		timeout = setTimeout(() => nprogress.start(), 100)
+		const timeout = setTimeout(() => nprogress.start(), 100)
 
 		return () => {
 			clearTimeout(timeout)

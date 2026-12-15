@@ -211,7 +211,7 @@ export function useDirectoryListing({
 			return false
 		}
 
-		// eslint-disable-next-line no-useless-escape
+		// oxlint-disable-next-line no-useless-escape
 		const windowsRootRegex = /^[A-Z]:[\/\\]{1,2}$/i
 		return windowsRootRegex.test(path)
 	}

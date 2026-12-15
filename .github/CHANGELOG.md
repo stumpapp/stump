@@ -1,3 +1,19 @@
+<a name="0.1.16"></a>
+## 0.1.16 (2026-12-15)
+
+### Added
+
+- 👷‍♂️ Narrow nightly builds to only when actually needed [[8f47ba5](https://github.com/stumpapp/stump/commit/8f47ba5f63fb49e2a09cae1e5f7e14303b1e1cf6)]
+
+### Fixed
+
+- 🐛 Align @types/react-dom so react-router is not bundled twice ([#1596](https://github.com/stumpapp/stump/issues/1596)) [[f608464](https://github.com/stumpapp/stump/commit/f6084644d2d859d27b997c5eb1e4b3f07661e0bb)]
+
+### Miscellaneous
+
+- 🔀 Merge remote-tracking branch &#x27;origin/main&#x27; into nightly [[a75bd0b](https://github.com/stumpapp/stump/commit/a75bd0b03568eed16957328933b000c76090bad7)]
+
+
 <a name="0.1.15"></a>
 ## 0.1.15 (2026-12-14)
 

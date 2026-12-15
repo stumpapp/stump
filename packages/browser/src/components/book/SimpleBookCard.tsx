@@ -1,6 +1,5 @@
 import { Link, Text } from '@stump/components'
-import { FragmentType, graphql, useFragment } from '@stump/graphql'
-import { formatDistanceToNow } from 'date-fns'
+import { FragmentType, graphql, SimpleBookCardFragment, useFragment } from '@stump/graphql'
 import { memo, useMemo } from 'react'
 import { useMediaMatch } from 'rooks'
 
@@ -33,9 +32,11 @@ const fragment = graphql(`
 type Props = {
 	book: FragmentType<typeof fragment>
 	cardWidth?: number
+	/** will render in a text with shadow regardless of what is provided, to be constrasty against thumb gradient */
+	subtitle?: string | React.ReactNode | ((data: SimpleBookCardFragment) => React.ReactNode)
 }
 
-export const SimpleBookCard = memo(function SimpleBookCard({ book, ...props }: Props) {
+export const SimpleBookCard = memo(function SimpleBookCard({ book, subtitle, ...props }: Props) {
 	const data = useFragment(fragment, book)
 	const paths = usePaths()
 
@@ -60,6 +61,20 @@ export const SimpleBookCard = memo(function SimpleBookCard({ book, ...props }: P
 	const prefetchBooksAfterCursor = usePrefetchBooksAfterCursor()
 
 	const prefetch = () => Promise.all([prefetchBook(data.id), prefetchBooksAfterCursor(data.id)])
+
+	const renderSubtitle = () => {
+		if (!subtitle) return null
+		return (
+			<Text
+				className="mt-0.5 text-xs text-gray-200"
+				style={{
+					textShadow: '1px 1px 2px rgba(0, 0, 0, 0.5)',
+				}}
+			>
+				{typeof subtitle === 'function' ? subtitle(data) : subtitle}
+			</Text>
+		)
+	}
 
 	return (
 		<Link
@@ -89,14 +104,8 @@ export const SimpleBookCard = memo(function SimpleBookCard({ book, ...props }: P
 				>
 					{data.resolvedName}
 				</Text>
-				<Text
-					className="mt-0.5 text-xs text-gray-200"
-					style={{
-						textShadow: '1px 1px 2px rgba(0, 0, 0, 0.5)',
-					}}
-				>
-					{formatDistanceToNow(new Date(data.createdAt), { addSuffix: true })}
-				</Text>
+
+				{renderSubtitle()}
 			</div>
 		</Link>
 	)

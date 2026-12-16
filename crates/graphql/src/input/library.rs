@@ -11,13 +11,10 @@ use models::{
 	},
 };
 use sea_orm::{Set, Unchanged, prelude::*};
-
-// TODO: AHHHH just delete this and have:
-// - create input
-// - patch input
+use stump_core::image::ImageProcessorOptionsExt;
 
 #[derive(Debug, InputObject)]
-pub struct CreateOrUpdateLibraryInput {
+pub struct CreateLibraryInput {
 	pub name: String,
 	pub path: String,
 	pub description: Option<String>,
@@ -27,17 +24,17 @@ pub struct CreateOrUpdateLibraryInput {
 	#[graphql(default = true)]
 	pub scan_after_persist: bool,
 	pub oidc_groups: MaybeUndefined<Vec<String>>,
-	/// The IDs for users besides the creator who should have access to the library
+	/// The IDs for users besides the creator who should have access to the new library
 	///
-	/// Note: should be handled before calling `into_active_model`
+	/// Note: ignored by `into_active_model` and should be handled before
 	pub allowed_user_ids: MaybeUndefined<Vec<String>>,
 }
 
-impl CreateOrUpdateLibraryInput {
+impl CreateLibraryInput {
 	pub fn into_active_model(
 		self,
 	) -> (library::ActiveModel, library_config::ActiveModel) {
-		let CreateOrUpdateLibraryInput {
+		let CreateLibraryInput {
 			name,
 			description,
 			path,
@@ -285,6 +282,10 @@ impl PatchLibraryConfigInput {
 			self.process_metadata.unwrap_or(model.process_metadata),
 			oneshots,
 		)?;
+
+		if let MaybeUndefined::Value(thumbnail_config) = &self.thumbnail_config {
+			thumbnail_config.validate()?;
+		}
 
 		let PatchLibraryConfigInput {
 			convert_rar_to_zip,

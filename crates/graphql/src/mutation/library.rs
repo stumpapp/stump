@@ -5,7 +5,7 @@ use chrono::Utc;
 use itertools::chain;
 use metadata_integrations::MetadataField;
 use models::{
-	domain::oidc_sync::{oidc_groups_to_reconcile, parse_oidc_groups},
+	domain::oidc_sync::parse_oidc_groups,
 	entity::{
 		last_library_visit,
 		library::{self, LibraryIdentSelect},
@@ -41,9 +41,7 @@ use crate::{
 	error_message::FORBIDDEN_ACTION,
 	guard::PermissionGuard,
 	input::{
-		library::{
-			CreateOrUpdateLibraryInput, PatchLibraryConfigInput, PatchLibraryInput,
-		},
+		library::{CreateLibraryInput, PatchLibraryConfigInput, PatchLibraryInput},
 		thumbnail::UpdateThumbnailInput,
 	},
 	mutation::tag::sync_tags,
@@ -246,7 +244,7 @@ impl LibraryMutation {
 	async fn create_library(
 		&self,
 		ctx: &Context<'_>,
-		mut input: CreateOrUpdateLibraryInput,
+		mut input: CreateLibraryInput,
 	) -> Result<Library> {
 		let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
 		let core = ctx.data::<CoreContext>()?;
@@ -449,182 +447,6 @@ impl LibraryMutation {
 		tracing::debug!(?impact, library_id = ?library.id, "Reset metadata for library");
 
 		Ok(library.into())
-	}
-
-	/// Update an existing library with the provided configuration. If `scan_after_persist` is `true`,
-	/// the library will be scanned immediately after updating.
-	#[graphql(
-		guard = "PermissionGuard::one(UserPermission::EditLibrary)",
-		deprecation = "Use `patchLibrary` instead"
-	)]
-	async fn update_library(
-		&self,
-		ctx: &Context<'_>,
-		id: ID,
-		mut input: CreateOrUpdateLibraryInput,
-	) -> Result<Library> {
-		let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
-		let core = ctx.data::<CoreContext>()?;
-
-		let (existing_library, existing_config) = library::Entity::find_for_user(user)
-			.filter(library::Column::Id.eq(id.to_string()))
-			.find_also_related(library_config::Entity)
-			.one(core.conn.as_ref())
-			.await?
-			.ok_or("Library not found")?;
-
-		let Some(existing_config) = existing_config else {
-			return Err("Library is missing associated config!".into());
-		};
-
-		if let Some(config) = &input.config {
-			config.validate_organization(Some(existing_config.organization_mode))?;
-		}
-		let has_config = input.config.is_some();
-
-		enforce_valid_library_path(
-			core.conn.as_ref(),
-			&input.path,
-			Some(&existing_library.path),
-		)
-		.await?;
-
-		let existing_tags = tag::Entity::find()
-			.filter(
-				tag::Column::Id.in_subquery(
-					Query::select()
-						.column(library_tag::Column::TagId)
-						.from(library_tag::Entity)
-						.and_where(
-							library_tag::Column::LibraryId
-								.eq(existing_library.id.clone()),
-						)
-						.to_owned(),
-				),
-			)
-			.all(core.conn.as_ref())
-			.await?;
-
-		let scan_after_update = input.scan_after_persist;
-		let (add_watcher, remove_watcher) =
-			match input.config.as_ref().map(|config| config.watch) {
-				Some(watch) => (
-					// previously wasn't but now is = add watcher
-					watch != existing_config.watch,
-					// previously was but now isn't = remove watcher
-					!watch && existing_config.watch,
-				),
-				_ => (false, false),
-			};
-
-		let path_changed = input.path != existing_library.path;
-		let tags = input.tags.take();
-
-		let txn = core.conn.as_ref().begin().await?;
-
-		let (library, config) = input.into_active_model();
-		let config = if has_config {
-			config
-		} else {
-			existing_config.clone().into()
-		};
-
-		let _updated_config = library_config::ActiveModel {
-			id: Set(existing_config.id),
-			library_id: Set(existing_config.library_id.clone()),
-			..config
-		}
-		.update(&txn)
-		.await?;
-
-		let updated_library = library::ActiveModel {
-			id: Set(existing_library.id),
-			..library
-		}
-		.update(&txn)
-		.await?;
-
-		if let Some(oidc_groups) = oidc_groups_to_reconcile(
-			&existing_library.oidc_groups,
-			&updated_library.oidc_groups,
-		) {
-			sync_oidc_library_access_for_library(&txn, &updated_library.id, &oidc_groups)
-				.await?;
-		}
-
-		if let Some(tags) = tags {
-			let (to_connect, to_disconnect) =
-				super::tag::sync_tags(&txn, &tags, &existing_tags).await?;
-
-			if !to_disconnect.is_empty() {
-				library_tag::Entity::delete_many()
-					.filter(library_tag::Column::TagId.is_in(to_disconnect).and(
-						library_tag::Column::LibraryId.eq(updated_library.id.clone()),
-					))
-					.exec(&txn)
-					.await?;
-			}
-
-			if !to_connect.is_empty() {
-				let library_id = updated_library.id.clone();
-				library_tag::Entity::insert_many(
-					to_connect
-						.into_iter()
-						.map(|tag_id| library_tag::ActiveModel {
-							library_id: Set(library_id.clone()),
-							tag_id: Set(tag_id),
-							..Default::default()
-						})
-						.collect::<Vec<library_tag::ActiveModel>>(),
-				)
-				.on_conflict_do_nothing()
-				.exec(&txn)
-				.await?;
-			}
-		}
-
-		if path_changed {
-			let cleared_mtimes =
-				scanned_directory::delete_mtimes_under_path(&updated_library.path, &txn)
-					.await?;
-			tracing::debug!(
-				count = cleared_mtimes,
-				path = ?updated_library.path,
-				"Cleared stored directory mtimes paths within library"
-
-			);
-		}
-
-		txn.commit().await?;
-
-		if scan_after_update {
-			core.enqueue(StumpJob::library_scan(
-				updated_library.id.clone(),
-				updated_library.path.clone(),
-				None,
-			))
-			.await?;
-		}
-
-		if add_watcher {
-			if let Err(error) = core
-				.library_watcher
-				.add_watcher(updated_library.path.clone().into())
-				.await
-			{
-				tracing::error!(?error, "Failed to add watcher for library");
-			}
-		} else if remove_watcher {
-			if let Err(error) = core
-				.library_watcher
-				.remove_watcher(existing_library.path.clone().into())
-				.await
-			{
-				tracing::error!(?error, "Failed to remove watcher for library");
-			}
-		}
-
-		Ok(Library::from(updated_library))
 	}
 
 	#[graphql(guard = "PermissionGuard::one(UserPermission::EditLibrary)")]

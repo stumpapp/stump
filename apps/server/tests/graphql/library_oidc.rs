@@ -4,7 +4,7 @@ use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use serde_json::json;
 
 const CREATE_LIBRARY: &str = r#"
-mutation CreateLibrary($input: CreateOrUpdateLibraryInput!) {
+mutation CreateLibrary($input: CreateLibraryInput!) {
     createLibrary(input: $input) { id }
 }
 "#;

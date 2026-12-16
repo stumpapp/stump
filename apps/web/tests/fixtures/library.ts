@@ -83,7 +83,7 @@ export async function createLibrary(browser: Browser, input: TestLibrary): Promi
 
 		const created = await executeGql<{ createLibrary: { id: string } }>(
 			creatorPage,
-			`mutation E2ECreateLibrary($input: CreateOrUpdateLibraryInput!) {
+			`mutation E2ECreateLibrary($input: CreateLibraryInput!) {
 				createLibrary(input: $input) { id }
 			}`,
 			{ input: { name: input.name, path: contentDir } },

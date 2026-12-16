@@ -1,5 +1,5 @@
 import { useGraphQLMutation, useSDK, useSuspenseGraphQL } from '@stump/client'
-import { CreateOrUpdateLibraryInput, graphql } from '@stump/graphql'
+import { CreateLibraryInput, graphql } from '@stump/graphql'
 import { handleApiError } from '@stump/sdk'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo } from 'react'
@@ -30,7 +30,7 @@ const query = graphql(`
 `)
 
 const mutation = graphql(`
-	mutation CreateLibrarySceneCreateLibrary($input: CreateOrUpdateLibraryInput!) {
+	mutation CreateLibrarySceneCreateLibrary($input: CreateLibraryInput!) {
 		createLibrary(input: $input) {
 			id
 		}
@@ -82,12 +82,12 @@ export default function CreateLibraryScene() {
 				...config
 			} = values
 
-			const input: CreateOrUpdateLibraryInput = {
+			const input: CreateLibraryInput = {
 				config: {
 					...config,
 					ignoreRules: ignoreRules.map(({ glob }) => glob),
 					thumbnailConfig: intoThumbnailConfig(thumbnailConfig),
-				} as CreateOrUpdateLibraryInput['config'],
+				} satisfies CreateLibraryInput['config'],
 				description,
 				name,
 				path,

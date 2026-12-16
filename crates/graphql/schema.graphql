@@ -451,6 +451,19 @@ input CreateCustomEmojiInput {
 	isAnimated: Boolean!
 }
 
+input CreateLibraryInput {
+	name: String!
+	path: String!
+	description: String
+	emoji: String
+	tags: [String!]
+	config: LibraryConfigInput
+	scanAfterPersist: Boolean! = true
+	oidcGroups: [String!]
+	"The IDs for users besides the creator who should have access to the new library"
+	allowedUserIds: [String!]
+}
+
 "Input object for creating a metadata provider configuration"
 input CreateMetadataProviderConfigInput {
 	"The provider type"
@@ -466,23 +479,6 @@ input CreateMetadataProviderConfigInput {
 	since the creds don't live within the management domain of Stump
 	"""
 	apiTokenExpiresAt: DateTime
-}
-
-input CreateOrUpdateLibraryInput {
-	name: String!
-	path: String!
-	description: String
-	emoji: String
-	tags: [String!]
-	config: LibraryConfigInput
-	scanAfterPersist: Boolean! = true
-	oidcGroups: [String!]
-	"""
-	The IDs for users besides the creator who should have access to the library
-	
-	Note: should be handled before calling `into_active_model`
-	"""
-	allowedUserIds: [String!]
 }
 
 input CreateScheduledJobInput {
@@ -2031,13 +2027,8 @@ type Mutation {
 	Create a new library with the provided configuration. If `scan_after_persist` is `true`,
 	the library will be scanned immediately after creation.
 	"""
-	createLibrary(input: CreateOrUpdateLibraryInput!): Library!
+	createLibrary(input: CreateLibraryInput!): Library!
 	resetLibraryMetadata(id: ID!, impact: MetadataResetImpact!): Library!
-	"""
-	Update an existing library with the provided configuration. If `scan_after_persist` is `true`,
-	the library will be scanned immediately after updating.
-	"""
-	updateLibrary(id: ID!, input: CreateOrUpdateLibraryInput!): Library! @deprecated(reason: "Use `patchLibrary` instead")
 	patchLibrary(id: ID!, input: PatchLibraryInput!): Library!
 	patchLibraryConfig(id: ID!, input: PatchLibraryConfigInput!): LibraryConfig!
 	"Update the emoji for a library"

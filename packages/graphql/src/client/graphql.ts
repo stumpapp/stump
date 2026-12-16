@@ -508,6 +508,19 @@ export type CreateCustomEmojiInput = {
   name: Scalars['String']['input'];
 };
 
+export type CreateLibraryInput = {
+  /** The IDs for users besides the creator who should have access to the new library */
+  allowedUserIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  config?: InputMaybe<LibraryConfigInput>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  emoji?: InputMaybe<Scalars['String']['input']>;
+  name: Scalars['String']['input'];
+  oidcGroups?: InputMaybe<Array<Scalars['String']['input']>>;
+  path: Scalars['String']['input'];
+  scanAfterPersist?: Scalars['Boolean']['input'];
+  tags?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
 /** Input object for creating a metadata provider configuration */
 export type CreateMetadataProviderConfigInput = {
   /** The API token for authenticating with the provider */
@@ -523,23 +536,6 @@ export type CreateMetadataProviderConfigInput = {
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   /** The provider type */
   providerType: MetadataProvider;
-};
-
-export type CreateOrUpdateLibraryInput = {
-  /**
-   * The IDs for users besides the creator who should have access to the library
-   *
-   * Note: should be handled before calling `into_active_model`
-   */
-  allowedUserIds?: InputMaybe<Array<Scalars['String']['input']>>;
-  config?: InputMaybe<LibraryConfigInput>;
-  description?: InputMaybe<Scalars['String']['input']>;
-  emoji?: InputMaybe<Scalars['String']['input']>;
-  name: Scalars['String']['input'];
-  oidcGroups?: InputMaybe<Array<Scalars['String']['input']>>;
-  path: Scalars['String']['input'];
-  scanAfterPersist?: Scalars['Boolean']['input'];
-  tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 export type CreateScheduledJobInput = {
@@ -2321,12 +2317,6 @@ export type Mutation = {
   /** Replace the authenticated user's home sections */
   updateHomeArrangement: HomeArrangement;
   /**
-   * Update an existing library with the provided configuration. If `scan_after_persist` is `true`,
-   * the library will be scanned immediately after updating.
-   * @deprecated Use `patchLibrary` instead
-   */
-  updateLibrary: Library;
-  /**
    * Grant users access to a library. This operates as a full replacement of the
    * granted users list, so any users not included in the provided list will have
    * their access revoked if they were previously granted access
@@ -2566,7 +2556,7 @@ export type MutationCreateEmailerArgs = {
 
 
 export type MutationCreateLibraryArgs = {
-  input: CreateOrUpdateLibraryInput;
+  input: CreateLibraryInput;
 };
 
 
@@ -3039,12 +3029,6 @@ export type MutationUpdateEmailerArgs = {
 
 export type MutationUpdateHomeArrangementArgs = {
   input: HomeArrangementInput;
-};
-
-
-export type MutationUpdateLibraryArgs = {
-  id: Scalars['ID']['input'];
-  input: CreateOrUpdateLibraryInput;
 };
 
 
@@ -6904,7 +6888,7 @@ export type CreateLibrarySceneExistingLibrariesQueryVariables = Exact<{ [key: st
 export type CreateLibrarySceneExistingLibrariesQuery = { __typename?: 'Query', libraries: { __typename?: 'PaginatedLibraryResponse', nodes: Array<{ __typename?: 'Library', id: string, name: string, path: string }> } };
 
 export type CreateLibrarySceneCreateLibraryMutationVariables = Exact<{
-  input: CreateOrUpdateLibraryInput;
+  input: CreateLibraryInput;
 }>;
 
 
@@ -7043,13 +7027,13 @@ export type LibrarySeriesGridQuery = { __typename?: 'Query', series: { __typenam
 
 export type LibrarySettingsConfigFragment = { __typename?: 'Library', config: { __typename?: 'LibraryConfig', id: number, convertRarToZip: boolean, hardDeleteConversions: boolean, defaultReadingDir: ReadingDirection, defaultReadingMode: ReadingMode, defaultReadingImageScaleFit: ReadingImageScaleFit, defaultLibraryViewMode: LibraryViewMode, hideSeriesView: boolean, skipBookOverview: boolean, generateFileHashes: boolean, generateKoreaderHashes: boolean, processMetadata: boolean, watch: boolean, libraryPattern: LibraryPattern, organizationMode: OrganizationMode, libraryType: LibraryType, processThumbnailColorsEvenWithoutConfig: boolean, ignoreRules?: Array<string> | null, oneshotsDirectory?: string | null, thumbnailConfig?: { __typename: 'ImageProcessorOptions', format: SupportedImageFormat, quality?: number | null, page?: number | null, resizeMethod?: { __typename: 'ExactDimensionResize', width: number, height: number } | { __typename: 'FitWithinResize' } | { __typename: 'ScaleEvenlyByFactor', factor: any } | { __typename: 'ScaledDimensionResize', dimension: Dimension, size: number } | null } | null } } & { ' $fragmentName'?: 'LibrarySettingsConfigFragment' };
 
-export type LibrarySettingsRouterEditLibraryMutationMutationVariables = Exact<{
+export type LibrarySettingsRouterPatchLibraryMutationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
-  input: CreateOrUpdateLibraryInput;
+  input: PatchLibraryInput;
 }>;
 
 
-export type LibrarySettingsRouterEditLibraryMutationMutation = { __typename?: 'Mutation', updateLibrary: { __typename?: 'Library', id: string } };
+export type LibrarySettingsRouterPatchLibraryMutationMutation = { __typename?: 'Mutation', patchLibrary: { __typename?: 'Library', id: string } };
 
 export type LibrarySettingsRouterScanLibraryMutationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -14224,7 +14208,7 @@ export const CreateLibrarySceneExistingLibrariesDocument = new TypedDocumentStri
 }
     `) as unknown as TypedDocumentString<CreateLibrarySceneExistingLibrariesQuery, CreateLibrarySceneExistingLibrariesQueryVariables>;
 export const CreateLibrarySceneCreateLibraryDocument = new TypedDocumentString(`
-    mutation CreateLibrarySceneCreateLibrary($input: CreateOrUpdateLibraryInput!) {
+    mutation CreateLibrarySceneCreateLibrary($input: CreateLibraryInput!) {
   createLibrary(input: $input) {
     id
   }
@@ -14730,13 +14714,13 @@ export const LibrarySeriesGridDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<LibrarySeriesGridQuery, LibrarySeriesGridQueryVariables>;
-export const LibrarySettingsRouterEditLibraryMutationDocument = new TypedDocumentString(`
-    mutation LibrarySettingsRouterEditLibraryMutation($id: ID!, $input: CreateOrUpdateLibraryInput!) {
-  updateLibrary(id: $id, input: $input) {
+export const LibrarySettingsRouterPatchLibraryMutationDocument = new TypedDocumentString(`
+    mutation LibrarySettingsRouterPatchLibraryMutation($id: ID!, $input: PatchLibraryInput!) {
+  patchLibrary(id: $id, input: $input) {
     id
   }
 }
-    `) as unknown as TypedDocumentString<LibrarySettingsRouterEditLibraryMutationMutation, LibrarySettingsRouterEditLibraryMutationMutationVariables>;
+    `) as unknown as TypedDocumentString<LibrarySettingsRouterPatchLibraryMutationMutation, LibrarySettingsRouterPatchLibraryMutationMutationVariables>;
 export const LibrarySettingsRouterScanLibraryMutationDocument = new TypedDocumentString(`
     mutation LibrarySettingsRouterScanLibraryMutation($id: ID!, $options: JSON) {
   scanLibrary(id: $id, options: $options)

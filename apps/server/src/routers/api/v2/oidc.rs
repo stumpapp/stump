@@ -361,8 +361,7 @@ async fn callback(
 
 	let (user_model, is_new_user) = if let Some(user) = existing_user {
 		tracing::debug!(user_id = %user.id, "Existing OIDC user logging in");
-		// TODO(oidc): Re-download avatar from provider if the picture URL has changed?
-		// Currently the avatar is only fetched once at registration
+
 		(user, false)
 	} else {
 		let allow_registration = config
@@ -411,13 +410,37 @@ async fn callback(
 		};
 		let user = create_user_with_preferences(&txn, active_model, None).await?;
 
+		tracing::info!(user_id = %user.id, is_first_user, "Created new OIDC user");
+
+		(user, true)
+	};
+
+	let oidc_group_mapping = (!oidc_config.group_permission_mapping.is_empty())
+		.then(|| oidc_config.group_permission_mapping.clone());
+
+	// if syncing the permissions fails we error, otherwise risk letting a user in with stale permissions
+	// which might be more powerful than the set they now have
+	sync_oidc_user(&txn, &user_model.id, &claims.groups, oidc_group_mapping)
+		.await
+		.map_err(|error| {
+			tracing::error!(?error, user_id = %user_model.id, "Failed to sync OIDC groups and permissions for user!");
+			APIError::InternalServerError(
+				"Failed to synchronize OIDC groups and permissions!".to_string(),
+			)
+		})?;
+
+	txn.commit().await?;
+
+	// TODO(oidc): Re-download avatar from provider if the picture URL has changed?
+	// Currently the avatar is only fetched once at registration
+	if is_new_user {
 		if let Some(picture_url) = &claims.picture {
 			match download_image(picture_url).await {
 				Ok((bytes, ext)) => {
 					let dest_path = ctx
 						.config
 						.avatars_directory()
-						.join(format!("{}.{}", user.id, ext));
+						.join(format!("{}.{}", user_model.id, ext));
 
 					let avatar_meta =
 						match generate_image_metadata_from_bytes(bytes.clone()).await {
@@ -448,8 +471,8 @@ async fn callback(
 										Option<DateTimeWithTimeZone>,
 									>(Some(Utc::now().into())),
 								)
-								.filter(user::Column::Id.eq(user.id.clone()))
-								.exec(&txn)
+								.filter(user::Column::Id.eq(user_model.id.clone()))
+								.exec(ctx.conn.as_ref())
 								.await
 							{
 								tracing::warn!(?e, "Failed to persist OIDC avatar path");
@@ -465,30 +488,7 @@ async fn callback(
 				},
 			}
 		}
-
-		tracing::info!(user_id = %user.id, is_first_user, "Created new OIDC user");
-
-		(user, true)
-	};
-
-	let oidc_group_mapping = if oidc_config.group_permission_mapping.is_empty() {
-		None
-	} else {
-		Some(oidc_config.group_permission_mapping.clone())
-	};
-
-	// if syncing the permissions fails we error, otherwise risk letting a user in with stale permissions
-	// which might be more powerful than the set they now have
-	sync_oidc_user(&txn, &user_model.id, &claims.groups, oidc_group_mapping)
-		.await
-		.map_err(|error| {
-			tracing::error!(?error, user_id = %user_model.id, "Failed to sync OIDC groups and permissions for user!");
-			APIError::InternalServerError(
-				"Failed to synchronize OIDC groups and permissions!".to_string(),
-			)
-		})?;
-
-	txn.commit().await?;
+	}
 
 	if user_model.is_locked {
 		tracing::warn!(user_id = %user_model.id, "Locked user attempted login via OIDC");

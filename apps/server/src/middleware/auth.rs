@@ -291,10 +291,6 @@ pub async fn validate_api_key(
 	}
 
 	let owner = AuthUser::from(user);
-	// TODO(permissions): there are a few callsites similar, maybe add sm like `into_auth_user(existing_user)`
-	// or sm to do this all over. i think it could also warrant an update write to the key to not deal iwth
-	// this problem over and over. so perhaps the last_used_at stamp update could include this
-	// payload udpate too
 	let effective_permissions =
 		APIKeyController::new(api_key).resolve_permissions(&owner);
 	let constructed_user = AuthUser {

@@ -185,6 +185,15 @@ pub struct OidcClaims {
 	pub groups: Vec<String>,
 }
 
+fn parse_groups_claim(
+	value: &serde_json::Value,
+) -> Result<Vec<String>, serde_json::Error> {
+	match value {
+		serde_json::Value::String(group) => Ok(vec![group.clone()]),
+		value => serde_json::from_value(value.clone()),
+	}
+}
+
 /// Exchange authorization code for tokens and extract claims
 pub async fn exchange_code_for_claims(
 	http_client: &oauth2_reqwest::ReqwestClient,
@@ -231,12 +240,27 @@ pub async fn exchange_code_for_claims(
 			APIError::OIDCTokenExchangeFailed(error.to_string())
 		})?;
 
-	let groups = id_token_claims
+	let parsed_groups = id_token_claims
 		.additional_claims()
 		.0
 		.get(groups_claim)
-		.and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
-		.unwrap_or_default();
+		.map(parse_groups_claim)
+		.transpose();
+
+	let groups = match parsed_groups {
+		Ok(Some(groups)) => groups,
+		Ok(None) => Vec::new(),
+		Err(error) => {
+			tracing::warn!(
+				claim = groups_claim,
+				?error,
+				"OIDC groups claim has an invalid type"
+			);
+			return Err(APIError::InternalServerError(format!(
+				"OIDC groups claim '{groups_claim}' must be a string or an array of strings"
+			)));
+		},
+	};
 
 	Ok(OidcClaims {
 		subject: id_token_claims.subject().to_string(),
@@ -254,4 +278,32 @@ pub async fn exchange_code_for_claims(
 			.map(|p| p.to_string()),
 		groups,
 	})
+}
+
+#[cfg(test)]
+mod tests {
+	use super::parse_groups_claim;
+	use serde_json::json;
+
+	#[test]
+	fn test_single_string_groups_claim_is_accepted() {
+		assert_eq!(
+			parse_groups_claim(&json!("readers")).unwrap(),
+			vec!["readers".to_string()]
+		);
+	}
+
+	#[test]
+	fn test_string_array_groups_claim_is_accepted() {
+		assert_eq!(
+			parse_groups_claim(&json!(["readers", "admins"])).unwrap(),
+			vec!["readers".to_string(), "admins".to_string()]
+		);
+	}
+
+	#[test]
+	fn test_malformed_groups_claim_is_rejected() {
+		assert!(parse_groups_claim(&json!(42)).is_err());
+		assert!(parse_groups_claim(&json!(["readers", 42])).is_err());
+	}
 }

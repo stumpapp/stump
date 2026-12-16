@@ -14,10 +14,9 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
 use graphql::error_message::FORBIDDEN_ACTION;
 use models::{
-	domain::oidc_sync::oidc_claims_to_permission_set,
+	domain::oidc_sync::bootstrap_permissions,
 	entity::{server_config, user},
 	services::{oidc_sync::sync_oidc_user, user::create_user_with_preferences},
-	shared::{enums::UserPermission, permission_set::PermissionSet},
 };
 use sea_orm::{
 	ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter, Set,
@@ -378,34 +377,30 @@ async fn callback(
 		}
 
 		// Determine if this is the first user (should be server owner)
-		let user_count = user::Entity::find().count(&txn).await.map_err(|e| {
-			tracing::error!(?e, "Failed to count users for OIDC registration");
-			APIError::InternalServerError("Database error".to_string())
-		})?;
+		let user_count = user::Entity::find()
+			.filter(user::Column::DeletedAt.is_null())
+			.count(&txn)
+			.await
+			.map_err(|e| {
+				tracing::error!(?e, "Failed to count users for OIDC registration");
+				e
+			})?;
 		let is_first_user = user_count == 0;
 
 		let username = ensure_unique_username(&txn, &claims.email).await?;
 
-		// oidc group mapping will take precedence over what we typically do for a userless server
-		// getting its first user
-		let bootstrap_permissions = if !oidc_config.group_permission_mapping.is_empty() {
-			oidc_claims_to_permission_set(
-				&claims.groups,
-				&oidc_config.group_permission_mapping,
-			)
-			.resolve_into_string()
-		} else if is_first_user {
-			PermissionSet::new(vec![UserPermission::ManageServer]).resolve_into_string()
-		} else {
-			None
-		};
+		let initial_permissions = bootstrap_permissions(
+			!is_first_user,
+			Some(&oidc_config.group_permission_mapping),
+			&claims.groups,
+		);
 
 		let active_model = user::ActiveModel {
 			username: Set(username),
 			hashed_password: Set(String::new()), // OIDC users don't have a password
 			oidc_issuer_id: Set(Some(claims.subject.clone())),
 			oidc_email: Set(Some(claims.email.clone())),
-			permissions: Set(bootstrap_permissions),
+			permissions: Set(initial_permissions),
 			..Default::default()
 		};
 		let user = create_user_with_preferences(&txn, active_model, None).await?;

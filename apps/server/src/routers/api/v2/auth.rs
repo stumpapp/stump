@@ -10,13 +10,14 @@ use axum_extra::{TypedHeader, headers::UserAgent};
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use graphql::data::{AuthContext, ServiceContext};
 use models::{
+	domain::oidc_sync::bootstrap_permissions,
 	entity::{
 		session,
 		user::{self, AuthUser, LoginUser},
 		user_login_activity,
 	},
 	services::user::create_user_with_preferences,
-	shared::{enums::UserPermission, image::ImageRef, permission_set::PermissionSet},
+	shared::{enums::UserPermission, image::ImageRef},
 };
 use reqwest::header;
 use sea_orm::{DatabaseConnection, EntityTrait, Set};
@@ -418,16 +419,12 @@ pub async fn register(
 
 	let hashed_password = hash_password(&input.password, &ctx.config)?;
 
-	let bootstrap_permissions = if !has_users {
-		PermissionSet::new(vec![UserPermission::ManageServer]).resolve_into_string()
-	} else {
-		None
-	};
+	let initial_permissions = bootstrap_permissions(has_users, None, &[]);
 
 	let active_model = user::ActiveModel {
 		username: Set(input.username.clone()),
 		hashed_password: Set(hashed_password),
-		permissions: Set(bootstrap_permissions),
+		permissions: Set(initial_permissions),
 		..Default::default()
 	};
 	let updated_user = create_user_with_preferences(conn, active_model, None).await?;

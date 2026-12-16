@@ -79,10 +79,10 @@ impl OidcConfig {
 			&& !self.client_secret.is_empty();
 		if !is_configured_properly && self.enabled {
 			tracing::warn!(
-			client_id = ?self.client_id,
-			issuer_url = ?self.issuer_url,
-			client_secret_set = !self.client_secret.is_empty(),
-			"OIDC is enabled but not properly configured (client_id, issuer_url, and client_secret are required)"
+				client_id = ?self.client_id,
+				issuer_url = ?self.issuer_url,
+				client_secret_set = !self.client_secret.is_empty(),
+				"OIDC is enabled but not properly configured (client_id, issuer_url, and client_secret are required)"
 			);
 		}
 		is_configured_properly
@@ -104,13 +104,6 @@ impl std::fmt::Debug for OidcConfig {
 			.field("extra_audiences", &self.extra_audiences)
 			.field("ca_cert_file", &self.ca_cert_file)
 			.finish()
-	}
-}
-
-impl OidcConfig {
-	/// Get the extra trusted audiences for ID token verification, if any
-	pub fn get_extra_audiences(&self) -> Vec<String> {
-		self.extra_audiences.clone()
 	}
 }
 

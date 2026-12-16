@@ -15,6 +15,35 @@ pub fn oidc_claims_to_permission_set(
 	PermissionSet::new(new_permissions)
 }
 
+// TODO(nit): kinda doesn't belong _exclusively_ to oidc, but auth more generally
+// i think until we have more domain fns in similar boat it can stay here
+
+/// Returns the permissions to assign while creating a user. The first
+/// user is an admin unless OIDC group mapping is configured, which
+/// takes precedence
+pub fn bootstrap_permissions(
+	has_users: bool,
+	mapping: Option<&HashMap<String, Vec<UserPermission>>>,
+	groups: &[String],
+) -> Option<String> {
+	let mapping = mapping.filter(|mapping| !mapping.is_empty());
+	let permissions = match mapping {
+		Some(mapping) => {
+			let permissions = oidc_claims_to_permission_set(groups, mapping);
+			if !has_users && !permissions.contains(UserPermission::ManageServer) {
+				tracing::warn!(
+					"The first OIDC user does not receive ManageServer from the configured group mapping; grant it to an OIDC group or use the CLI to assign an administrator"
+				);
+			}
+			permissions
+		},
+		None if !has_users => PermissionSet::new(vec![UserPermission::ManageServer]),
+		None => PermissionSet::new(vec![]),
+	};
+
+	permissions.resolve_into_string()
+}
+
 /// Parses a csv of groups into a set
 pub fn parse_oidc_groups(groups: &Option<String>) -> BTreeSet<String> {
 	groups
@@ -61,6 +90,29 @@ mod tests {
 
 		assert!(resolved.contains(UserPermission::ManageServer.to_string().as_str()));
 		assert!(resolved.contains(UserPermission::ManageUsers.to_string().as_str()));
+	}
+
+	#[test]
+	fn test_first_user_without_oidc_mapping_gets_server_admin() {
+		let permissions = PermissionSet::from(
+			bootstrap_permissions(false, None, &[])
+				.expect("first user should get permissions"),
+		);
+		assert!(permissions.contains(UserPermission::ManageServer));
+	}
+
+	#[test]
+	fn test_first_oidc_user_keeps_mapped_permissions() {
+		let groups = vec!["readers".to_string()];
+		let mapping =
+			HashMap::from([("readers".to_string(), vec![UserPermission::ReadUsers])]);
+		let permissions = PermissionSet::from(
+			bootstrap_permissions(false, Some(&mapping), &groups)
+				.expect("mapped permissions should be preserved"),
+		);
+		assert!(permissions.contains(UserPermission::ReadUsers));
+		assert!(!permissions.contains(UserPermission::ManageServer));
+		// ^ should only get what is mapped
 	}
 
 	#[test]

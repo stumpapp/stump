@@ -95,6 +95,18 @@ impl MigrationTrait for Migration {
 			.await?;
 
 		manager
+			.create_index(
+				Index::create()
+					.name("idx-library_access-user")
+					.table(LibraryAccess::Table)
+					.col(LibraryAccess::UserId)
+					.col(LibraryAccess::LibraryId)
+					.unique()
+					.to_owned(),
+			)
+			.await?;
+
+		manager
 			.drop_table(Table::drop().table(LibraryExclusions::Table).to_owned())
 			.await?;
 

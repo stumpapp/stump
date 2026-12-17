@@ -1,7 +1,7 @@
 import { BookImageScaling } from '@stump/client'
 import { cn } from '@stump/components'
 import { ReadingDirection, ReadingImageScaleFit } from '@stump/graphql'
-import React, { forwardRef, useCallback, useMemo } from 'react'
+import React, { forwardRef, useCallback, useMemo, useRef, useState, useEffect } from 'react'
 
 import { EntityImage } from '@/components/entity'
 import { useBookPreferences } from '@/scenes/book/reader/useBookPreferences'
@@ -12,11 +12,13 @@ import { ImagePageDimensionRef, useImageBaseReaderContext } from '../context'
 type Props = {
 	currentPage: number
 	getPageUrl: (page: number) => string
-	onPageClick: () => void
+	onPageClick: (e: React.MouseEvent) => void
+	onPageDoubleClick: () => void
+	isZoomed?: boolean
 }
 
 const PageSet = forwardRef<HTMLDivElement, Props>(
-	({ currentPage, getPageUrl, onPageClick }, ref) => {
+	({ currentPage, getPageUrl, onPageClick, onPageDoubleClick, isZoomed }, ref) => {
 		const { setPageSize, book, pageSets } = useImageBaseReaderContext()
 		const {
 			bookPreferences: { imageScaling, brightness, readingDirection },
@@ -41,13 +43,22 @@ const PageSet = forwardRef<HTMLDivElement, Props>(
 		const nextSetIdx = currentSetIdx + (readingDirection === ReadingDirection.Ltr ? 1 : -1)
 		const nextSet = pageSets[nextSetIdx] || []
 
+		// When zoomed, clip overflow so the holder stays at screen size while the pan/zoom
+		// scale() enlarges the view on the already-high-resolution image.
+		const zoomedHolderStyle = isZoomed ? { overflow: 'hidden' } : {}
+
 		return (
 			<div
 				ref={ref}
-				className="flex h-full shrink-0 justify-center"
+				className="flex h-full shrink-0 touch-none justify-center will-change-transform"
 				style={{
 					...styles[imageScaling.scaleToFit].imagesHolder,
 					filter: `brightness(${brightness * 100}%)`,
+					// The pan/zoom transform is applied about the center of the page
+					transformOrigin: 'center center',
+					touchAction: 'none',
+					cursor: isZoomed ? 'grab' : 'default',
+					...zoomedHolderStyle,
 				}}
 			>
 				<div
@@ -61,8 +72,10 @@ const PageSet = forwardRef<HTMLDivElement, Props>(
 							page={idx + 1}
 							getPageUrl={getPageUrl}
 							onPageClick={onPageClick}
+							onPageDoubleClick={onPageDoubleClick}
 							upsertDimensions={upsertDimensions}
 							imageScaling={imageScaling}
+							isZoomed={isZoomed}
 							style={styles[imageScaling.scaleToFit].image}
 						/>
 					))}
@@ -72,6 +85,7 @@ const PageSet = forwardRef<HTMLDivElement, Props>(
 							page={idx + 1}
 							getPageUrl={getPageUrl}
 							onPageClick={() => {}}
+							onPageDoubleClick={() => {}}
 							upsertDimensions={() => {}}
 							imageScaling={imageScaling}
 							style={{
@@ -92,11 +106,12 @@ PageSet.displayName = 'PageSet'
 
 export default PageSet
 
-type PageProps = Omit<Props, 'displayedPages' | 'currentPage'> & {
+type PageProps = Omit<Props, 'currentPage'> & {
 	page: number
 	upsertDimensions: (page: number, dimensions: ImagePageDimensionRef) => void
 	imageScaling: BookImageScaling
 	style?: React.CSSProperties
+	isZoomed?: boolean
 }
 
 // TODO(readers): consider exporting/relocating and sharing with the continuous reader(s)
@@ -104,16 +119,56 @@ const _Page = ({
 	page,
 	getPageUrl,
 	onPageClick,
+	onPageDoubleClick,
 	upsertDimensions,
 	imageScaling: { scaleToFit },
 	style,
+	isZoomed,
 }: PageProps) => {
+	// When zoomed, remove max constraints and object-contain so the image renders at its
+	// native resolution (already high via renderScale from server). The holder clips with
+	// overflow: hidden and scale() pans over the full-res image. No double zoom.
+	const zoomedStyle: React.CSSProperties = isZoomed
+		? {
+				maxWidth: 'none',
+				maxHeight: 'none',
+				height: 'auto',
+				width: 'auto',
+			}
+		: {}
+
+	const imageClassName = isZoomed ? 'z-30' : 'z-30 object-contain'
+
+	/**
+	 * Keeps the previous image displayed while the new one (e.g. higher quality after zoom)
+	 * loads, avoiding a blank screen between render quality tiers.
+	 */
+	const [displaySrc, setDisplaySrc] = useState(getPageUrl(page))
+	const prevSrcRef = useRef(getPageUrl(page))
+
+	useEffect(() => {
+		const newSrc = getPageUrl(page)
+		if (newSrc === prevSrcRef.current) return
+
+		const img = new Image()
+		img.onload = () => {
+			setDisplaySrc(newSrc)
+			prevSrcRef.current = newSrc
+		}
+		img.src = newSrc
+
+		return () => {
+			img.onload = null
+		}
+	}, [page, getPageUrl])
+
 	return (
 		<EntityImage
 			key={`page-${page}-scaled-${scaleToFit}`}
-			className="z-30 object-contain"
-			style={style}
-			src={getPageUrl(page)}
+			className={imageClassName}
+			style={{ touchAction: 'none', ...style, ...zoomedStyle }}
+			draggable={false}
+			src={displaySrc}
 			onLoad={({ height, width }) => {
 				upsertDimensions(page, {
 					height,
@@ -126,6 +181,7 @@ const _Page = ({
 				err.target.src = publicUrl('/assets/favicon.png')
 			}}
 			onClick={onPageClick}
+			onDoubleClick={onPageDoubleClick}
 		/>
 	)
 }

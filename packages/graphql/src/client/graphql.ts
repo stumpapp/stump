@@ -6110,11 +6110,11 @@ export type RecentlyAddedSeriesGridQuery = { __typename?: 'Query', series: { __t
       & { ' $fragmentRefs'?: { 'SeriesGridItemFragment': SeriesGridItemFragment } }
     )>, pageInfo: { __typename: 'CursorPaginationInfo' } | { __typename: 'OffsetPaginationInfo', totalPages: number, currentPage: number, pageSize: number, pageOffset: number, zeroBased: boolean } } };
 
-export type RecentlyAddedSeriesItemFragment = { __typename?: 'Series', id: string, createdAt: any, resolvedName: string, mediaCount: number, readCount: number, stackedThumbnails: Array<{ __typename?: 'ImageRef', url: string, height?: number | null, width?: number | null, metadata?: { __typename?: 'ImageMetadata', averageColor?: string | null, thumbhash?: string | null, colors: Array<{ __typename?: 'ImageColor', color: string, percentage: any }> } | null }> } & { ' $fragmentName'?: 'RecentlyAddedSeriesItemFragment' };
+export type RecentlyAddedSeriesItemFragment = { __typename?: 'Series', id: string, createdAt: any, resolvedName: string, mediaCount: number, readCount: number, isOneshot: boolean, stackedThumbnails: Array<{ __typename?: 'ImageRef', url: string, height?: number | null, width?: number | null, metadata?: { __typename?: 'ImageMetadata', averageColor?: string | null, thumbhash?: string | null, colors: Array<{ __typename?: 'ImageColor', color: string, percentage: any }> } | null }> } & { ' $fragmentName'?: 'RecentlyAddedSeriesItemFragment' };
 
 export type SeriesGridItemFragment = { __typename?: 'Series', id: string, resolvedName: string, isComplete: boolean, thumbnail: { __typename?: 'ImageRef', url: string, height?: number | null, width?: number | null, metadata?: { __typename?: 'ImageMetadata', averageColor?: string | null, thumbhash?: string | null, colors: Array<{ __typename?: 'ImageColor', color: string, percentage: any }> } | null } } & { ' $fragmentName'?: 'SeriesGridItemFragment' };
 
-export type SeriesListItemFragment = { __typename?: 'Series', id: string, resolvedName: string, isComplete: boolean, mediaCount: number, readCount: number, thumbnail: { __typename?: 'ImageRef', url: string, height?: number | null, width?: number | null, metadata?: { __typename?: 'ImageMetadata', averageColor?: string | null, thumbhash?: string | null, colors: Array<{ __typename?: 'ImageColor', color: string, percentage: any }> } | null } } & { ' $fragmentName'?: 'SeriesListItemFragment' };
+export type SeriesListItemFragment = { __typename?: 'Series', id: string, resolvedName: string, isComplete: boolean, mediaCount: number, readCount: number, isOneshot: boolean, thumbnail: { __typename?: 'ImageRef', url: string, height?: number | null, width?: number | null, metadata?: { __typename?: 'ImageMetadata', averageColor?: string | null, thumbhash?: string | null, colors: Array<{ __typename?: 'ImageColor', color: string, percentage: any }> } | null } } & { ' $fragmentName'?: 'SeriesListItemFragment' };
 
 export type SeriesOverviewSheetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -8526,6 +8526,7 @@ export const RecentlyAddedSeriesItemFragmentDoc = new TypedDocumentString(`
   }
   mediaCount
   readCount
+  isOneshot
 }
     `, {"fragmentName":"RecentlyAddedSeriesItem"}) as unknown as TypedDocumentString<RecentlyAddedSeriesItemFragment, unknown>;
 export const SeriesGridItemFragmentDoc = new TypedDocumentString(`
@@ -8568,6 +8569,7 @@ export const SeriesListItemFragmentDoc = new TypedDocumentString(`
   isComplete
   mediaCount
   readCount
+  isOneshot
 }
     `, {"fragmentName":"SeriesListItem"}) as unknown as TypedDocumentString<SeriesListItemFragment, unknown>;
 export const SeriesSearchItemFragmentDoc = new TypedDocumentString(`
@@ -10775,6 +10777,7 @@ export const LibrarySeriesScreenDocument = new TypedDocumentString(`
   isComplete
   mediaCount
   readCount
+  isOneshot
 }`) as unknown as TypedDocumentString<LibrarySeriesScreenQuery, LibrarySeriesScreenQueryVariables>;
 export const LibrariesScreenDocument = new TypedDocumentString(`
     query LibrariesScreen($pagination: Pagination) {
@@ -10919,6 +10922,7 @@ export const SeriesScreenDocument = new TypedDocumentString(`
   isComplete
   mediaCount
   readCount
+  isOneshot
 }`) as unknown as TypedDocumentString<SeriesScreenQuery, SeriesScreenQueryVariables>;
 export const SeriesScreenStatsDocument = new TypedDocumentString(`
     query SeriesScreenStats {
@@ -11375,6 +11379,7 @@ export const RecentlyAddedSeriesHorizontalDocument = new TypedDocumentString(`
   }
   mediaCount
   readCount
+  isOneshot
 }`) as unknown as TypedDocumentString<RecentlyAddedSeriesHorizontalQuery, RecentlyAddedSeriesHorizontalQueryVariables>;
 export const BooksAfterCursorDocument = new TypedDocumentString(`
     query BooksAfterCursor($id: ID!, $pagination: Pagination) {

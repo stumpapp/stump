@@ -28,6 +28,7 @@ const fragment = graphql(`
 		isComplete
 		mediaCount
 		readCount
+		isOneshot
 	}
 `)
 
@@ -39,8 +40,8 @@ type Props = {
 	onPress?: () => void
 }
 
-// TODO(oneshots): should this just lead to oneshotBook.id? for mobile feels like it warrants
-// a badge or something to indicate it is a oneshot?
+// TODO(oneshots): the behavior change (where tap leads to) feels like it warrants a badge
+// or something to indicate it is a oneshot?
 export default function SeriesListItem({ layout, series, onPress }: Props) {
 	const router = useRouter()
 	const {
@@ -48,10 +49,13 @@ export default function SeriesListItem({ layout, series, onPress }: Props) {
 	} = useActiveServer()
 	const data = useFragment(fragment, series)
 
+	const onNavigate = () =>
+		router.navigate(`/stump/${serverID}/${data.isOneshot ? 'books' : 'series'}/${data.id}`)
+
 	const sharedProps = {
 		uri: data.thumbnail.url,
 		title: data.resolvedName,
-		onPress: onPress ?? (() => router.navigate(`/stump/${serverID}/series/${data.id}`)),
+		onPress: onPress ?? onNavigate,
 		placeholderData: data.thumbnail.metadata,
 		originalDimensions:
 			data.thumbnail.width && data.thumbnail.height

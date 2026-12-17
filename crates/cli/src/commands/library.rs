@@ -4,6 +4,7 @@ use chrono::Utc;
 use clap::Subcommand;
 use dialoguer::{Confirm, MultiSelect, Select, theme::ColorfulTheme};
 use models::{
+	domain::oidc_sync::parse_oidc_groups,
 	entity::{
 		library, library_access, library_config, media, media_metadata, series, user,
 	},
@@ -83,10 +84,8 @@ async fn change_oidc_groups(
 		.default(current_oidc_groups.clone())
 		.interact_text()?;
 
-	let oidc_groups = new_oidc_groups
-		.split(',')
-		.map(|g| g.trim().to_string())
-		.filter(|g| !g.is_empty())
+	let oidc_groups = parse_oidc_groups(&Some(new_oidc_groups))
+		.into_iter()
 		.collect::<Vec<_>>();
 
 	let progress = default_progress_spinner();

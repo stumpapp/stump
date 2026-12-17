@@ -5,6 +5,7 @@ use async_graphql::{
 };
 
 use models::{
+	domain::oidc_sync::parse_oidc_groups,
 	entity::{
 		library, library_access, library_config, library_scan_record, library_tag, media,
 		media_metadata, series, tag, user,
@@ -48,13 +49,12 @@ impl From<library::Model> for Library {
 #[ComplexObject]
 impl Library {
 	async fn oidc_groups(&self) -> Option<Vec<String>> {
-		self.model.oidc_groups.as_ref().map(|groups| {
-			groups
-				.split(',')
-				.map(|s| s.trim().to_string())
-				.filter(|s| !s.is_empty())
-				.collect()
-		})
+		self.model.oidc_groups.as_ref()?;
+		Some(
+			parse_oidc_groups(&self.model.oidc_groups)
+				.into_iter()
+				.collect(),
+		)
 	}
 
 	async fn authors(&self, ctx: &Context<'_>) -> Result<Vec<Author>> {

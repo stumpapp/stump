@@ -5,7 +5,7 @@ use sea_orm::{
 };
 
 use crate::{
-	domain::oidc_sync::oidc_claims_to_permission_set,
+	domain::oidc_sync::{oidc_claims_to_permission_set, parse_oidc_groups},
 	entity::{library, library_access, user},
 	shared::enums::UserPermission,
 };
@@ -78,13 +78,10 @@ pub async fn sync_oidc_library_access(
 		.all(tx)
 		.await?
 		.into_iter()
-		// groups is a string, should be split by comma and trimmed
 		.filter_map(|(id, oidc_groups): (String, String)| {
-			let library_groups: Vec<String> = oidc_groups
-				.split(',')
-				.map(|g| g.trim().to_string())
-				.filter(|g| !g.is_empty())
-				.collect();
+			let library_groups = parse_oidc_groups(&Some(oidc_groups))
+				.into_iter()
+				.collect::<Vec<_>>();
 			if library_groups.is_empty() {
 				tracing::warn!(
 					library_id = id.as_str(),
@@ -177,13 +174,10 @@ pub async fn sync_oidc_library_access_for_library(
 		.all(tx)
 		.await?
 		.into_iter()
-		// groups is a string, should be split by comma and trimmed
 		.filter_map(|(id, oidc_groups): (String, String)| {
-			let user_groups: Vec<String> = oidc_groups
-				.split(',')
-				.map(|g| g.trim().to_string())
-				.filter(|g| !g.is_empty())
-				.collect();
+			let user_groups = parse_oidc_groups(&Some(oidc_groups))
+				.into_iter()
+				.collect::<Vec<_>>();
 			if user_groups.is_empty() {
 				tracing::warn!(
 					user_id = id.as_str(),

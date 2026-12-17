@@ -169,7 +169,7 @@ impl UserMutation {
 		Ok(User::from(result))
 	}
 
-	#[graphql(guard = "PermissionGuard::one(UserPermission::ManageUsers)")]
+	#[graphql(guard = "PermissionGuard::one(UserPermission::CreateUser)")]
 	#[tracing::instrument(skip(self, ctx, input), fields(username = ?input.username))]
 	async fn create_user(
 		&self,
@@ -186,9 +186,6 @@ impl UserMutation {
 		let permissions = grantable_permission_set(user, &input.permissions);
 
 		let user = user::ActiveModel {
-			id: NotSet,
-			created_at: Set(chrono::Utc::now().into()),
-
 			username: Set(input.username),
 			hashed_password: Set(hashed_password),
 			permissions: Set(permissions.resolve_into_string()),
@@ -283,11 +280,6 @@ impl UserMutation {
 		let conn = core_ctx.conn.as_ref();
 
 		let is_self = user.id == id.to_string();
-		let can_manage_users = user.has_permission(UserPermission::ManageUsers);
-
-		if !is_self && !can_manage_users {
-			return Err(FORBIDDEN_ACTION.into());
-		}
 
 		let updated_user =
 			update_user(user, id.to_string(), conn, config, &input).await?;
@@ -628,7 +620,7 @@ fn merge_permissions(
 ) -> PermissionSet {
 	let permissions_actor_cannot_remove: Vec<UserPermission> = current_permissions
 		.iter()
-		.filter(|p| !actor.permissions.contains(p))
+		.filter(|p| !actor.has_permission(**p))
 		// actor doesn't have = cannot remove from another user
 		.cloned()
 		.collect();
@@ -636,7 +628,7 @@ fn merge_permissions(
 	let (mut granted, denied): (Vec<_>, Vec<_>) = requested
 		.iter()
 		.cloned()
-		.partition(|p| actor.permissions.contains(p));
+		.partition(|p| actor.has_permission(*p));
 
 	if !denied.is_empty() {
 		tracing::warn!(

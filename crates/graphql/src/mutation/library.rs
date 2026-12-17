@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use async_graphql::{Context, ID, Json, MaybeUndefined, Object, Result, SimpleObject};
 use chrono::Utc;
@@ -258,16 +258,12 @@ impl LibraryMutation {
 		let scan_after_creation = input.scan_after_persist;
 		let add_watcher = input.config.as_ref().is_some_and(|config| config.watch);
 		let tags = input.tags.take();
-		let allowed_user_ids = match input.allowed_user_ids.clone() {
-			MaybeUndefined::Value(ids) => {
-				if !user.has_permission(UserPermission::ReadUsers) {
-					return Err(FORBIDDEN_ACTION.into());
-				} else {
-					MaybeUndefined::Value(ids)
-				}
-			},
-			value => value,
-		};
+		if matches!(&input.allowed_user_ids, MaybeUndefined::Value(_))
+			&& !user.has_permission(UserPermission::ReadUsers)
+		{
+			return Err(FORBIDDEN_ACTION.into());
+		}
+		let allowed_user_ids = input.allowed_user_ids.clone();
 
 		let txn = core.conn.as_ref().begin().await?;
 
@@ -302,39 +298,38 @@ impl LibraryMutation {
 				.await?;
 		}
 
-		let creator_has_access = library_access::Entity::find()
-			.filter(library_access::Column::UserId.eq(&user.id))
-			.filter(library_access::Column::LibraryId.eq(&created_library.id))
-			.count(&txn)
-			.await? > 0;
-
-		if !creator_has_access {
-			library_access::ActiveModel {
-				library_id: Set(created_library.id.clone()),
-				user_id: Set(user.id.clone()),
-				..Default::default()
-			}
-			.insert(&txn)
-			.await?;
+		// Note: it is possible the next oidc will remove access from the creating user if they misconfigured
+		// the groups, but frankly it is such a tedious problem i am not sure it is something
+		// we really need to account for (so, for now, we don't)
+		let mut access_user_ids = HashSet::from([user.id.clone()]);
+		if let MaybeUndefined::Value(ids) = allowed_user_ids {
+			access_user_ids.extend(ids);
 		}
 
-		if let MaybeUndefined::Value(ids) = allowed_user_ids {
-			let additional = ids
-				.iter()
-				.filter(|id| **id != user.id) // creator already handled above
-				.map(|id| library_access::ActiveModel {
-					library_id: Set(created_library.id.clone()),
-					user_id: Set(id.clone()),
-					..Default::default()
-				})
-				.collect::<Vec<_>>();
+		let existing_user_ids = library_access::Entity::find()
+			.select_only()
+			.column(library_access::Column::UserId)
+			.filter(library_access::Column::LibraryId.eq(&created_library.id))
+			.into_tuple()
+			.all(&txn)
+			.await?
+			.into_iter()
+			.collect::<HashSet<_>>();
 
-			if !additional.is_empty() {
-				library_access::Entity::insert_many(additional)
-					.on_conflict_do_nothing()
-					.exec(&txn)
-					.await?;
-			}
+		let new_access = access_user_ids
+			.difference(&existing_user_ids)
+			.map(|user_id| library_access::ActiveModel {
+				library_id: Set(created_library.id.clone()),
+				user_id: Set(user_id.clone()),
+				..Default::default()
+			})
+			.collect::<Vec<_>>();
+
+		if !new_access.is_empty() {
+			library_access::Entity::insert_many(new_access)
+				.on_conflict_do_nothing()
+				.exec(&txn)
+				.await?;
 		}
 
 		// any stored mtimes beneath the path are leftovers from a previous library
@@ -843,6 +838,9 @@ impl LibraryMutation {
 			.await?
 			.ok_or("Library not found")?;
 
+		let oidc_groups = parse_oidc_groups(&Some(oidc_groups.join(",")))
+			.into_iter()
+			.collect::<Vec<_>>();
 		let mut active_model = library.into_active_model();
 		active_model.oidc_groups =
 			Set((!oidc_groups.is_empty()).then(|| oidc_groups.join(",")));

@@ -166,6 +166,14 @@ pub async fn sync_oidc_library_access_for_library(
 	library_id: &str,
 	new_oidc_groups: &[String],
 ) -> Result<(), sea_orm::DbErr> {
+	// i went back and forth on this but think this is the move. if we skip sync for
+	// empty groups, then effectively we will preserve the access if a user were to take
+	// an oidc-managed library and remove the gruops (thereby making it NOT oidc managed)
+	if new_oidc_groups.is_empty() {
+		tracing::debug!("Library has no OIDC groups, skipping library access sync");
+		return Ok(());
+	}
+
 	let oidc_users: Vec<(String, Vec<String>)> = user::Entity::find()
 		.select_only()
 		.columns([user::Column::Id, user::Column::OidcGroups])
@@ -194,32 +202,66 @@ pub async fn sync_oidc_library_access_for_library(
 		return Ok(());
 	}
 
-	for (user_id, user_groups) in oidc_users {
-		let should_have = new_oidc_groups.iter().any(|g| user_groups.contains(g));
+	let oidc_user_ids = oidc_users
+		.iter()
+		.map(|(user_id, _)| user_id.clone())
+		.collect::<HashSet<_>>();
+	let should_have = oidc_users
+		.iter()
+		.filter(|(_, user_groups)| {
+			new_oidc_groups
+				.iter()
+				.any(|group| user_groups.contains(group))
+		})
+		.map(|(user_id, _)| user_id.clone())
+		.collect::<HashSet<_>>();
+	let currently_has = library_access::Entity::find()
+		.select_only()
+		.column(library_access::Column::UserId)
+		.filter(library_access::Column::LibraryId.eq(library_id))
+		.into_tuple::<String>()
+		.all(tx)
+		.await?
+		.into_iter()
+		.collect::<HashSet<_>>();
 
-		let currently_has = library_access::Entity::find()
-			.filter(library_access::Column::UserId.eq(&user_id))
-			.filter(library_access::Column::LibraryId.eq(library_id))
-			.count(tx)
-			.await? > 0;
+	let to_grant = should_have
+		.difference(&currently_has)
+		.cloned()
+		.collect::<Vec<_>>();
+	let to_revoke = currently_has
+		.intersection(&oidc_user_ids)
+		.filter(|user_id| !should_have.contains(*user_id))
+		.cloned()
+		.collect::<Vec<_>>();
 
-		if should_have && !currently_has {
-			library_access::ActiveModel {
-				user_id: ActiveValue::Set(user_id.clone()),
+	let added = to_grant.len();
+	let removed = to_revoke.len();
+
+	if !to_grant.is_empty() {
+		let access_records = to_grant
+			.into_iter()
+			.map(|user_id| library_access::ActiveModel {
+				user_id: ActiveValue::Set(user_id),
 				library_id: ActiveValue::Set(library_id.to_string()),
 				..Default::default()
-			}
-			.insert(tx)
+			})
+			.collect::<Vec<_>>();
+		library_access::Entity::insert_many(access_records)
+			.on_conflict_do_nothing()
+			.exec(tx)
 			.await?;
-		} else if !should_have && currently_has {
-			library_access::Entity::delete_many()
-				.filter(library_access::Column::UserId.eq(&user_id))
-				.filter(library_access::Column::LibraryId.eq(library_id))
-				.exec(tx)
-				.await?;
-		}
 	}
 
+	if !to_revoke.is_empty() {
+		library_access::Entity::delete_many()
+			.filter(library_access::Column::LibraryId.eq(library_id))
+			.filter(library_access::Column::UserId.is_in(to_revoke))
+			.exec(tx)
+			.await?;
+	}
+
+	tracing::debug!(added, removed, "Synced OIDC library access for library");
 	Ok(())
 }
 
@@ -503,6 +545,50 @@ mod tests {
 			.await
 			.expect("should have queried library access");
 		assert_eq!(access_count, 0); // no valid oidc groups = no access granted
+	}
+
+	/// clearing a library's oidc groups disables management without revoking the existing access
+	#[tokio::test]
+	async fn test_sync_oidc_library_access_for_library_empty_groups_keeps_access() {
+		let db = test_database().await;
+
+		let user = fake_data::User {
+			username: "oromei".to_string(),
+			oidc_groups: Some("silly,goose".to_string()),
+			..Default::default()
+		}
+		.insert(&db)
+		.await;
+		let library = fake_data::Library {
+			name: Some("Geese".to_string()),
+			..Default::default()
+		}
+		.insert(&db)
+		.await;
+
+		library_access::ActiveModel {
+			user_id: ActiveValue::Set(user.id.clone()),
+			library_id: ActiveValue::Set(library.id.clone()),
+			..Default::default()
+		}
+		.insert(&db)
+		.await
+		.expect("should have inserted library access");
+
+		sync_oidc_library_access_for_library(&db, &library.id, &[])
+			.await
+			.expect("should have skipped sync for an unmanaged library");
+
+		let access_count = library_access::Entity::find()
+			.filter(
+				library_access::Column::UserId
+					.eq(&user.id)
+					.and(library_access::Column::LibraryId.eq(&library.id)),
+			)
+			.count(&db)
+			.await
+			.expect("should have queried library access");
+		assert_eq!(access_count, 1);
 	}
 
 	/// if a user has valid oidc groups and a library is updated with new oidc groups, then the

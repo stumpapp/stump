@@ -22,9 +22,7 @@ impl PermissionSet {
 	/// Returns true iff the target permission would be effectively granted to a user
 	/// holding this set — directly granted, or reachable transitively via associations.
 	pub fn contains(&self, target: UserPermission) -> bool {
-		PermissionSet::new(self.0.clone())
-			.resolve_into_vec()
-			.contains(&target)
+		permissions_satisfy(&self.0, target)
 	}
 
 	/// Returns a new PermissionSet with the target permission added to the explicit
@@ -200,9 +198,20 @@ impl AssociatedPermission for UserPermission {
 /// Determine whether a set of granted permissions satisfies a target permission, either
 /// directly or via association.
 pub fn permissions_satisfy(granted: &[UserPermission], target: UserPermission) -> bool {
-	granted
-		.iter()
-		.any(|p| p == &target || p.associated().contains(&target))
+	let mut pending = granted.to_vec();
+	let mut checked = Vec::new();
+
+	while let Some(permission) = pending.pop() {
+		if permission == target {
+			return true;
+		}
+		if !checked.contains(&permission) {
+			checked.push(permission);
+			pending.extend(permission.associated());
+		}
+	}
+
+	false
 }
 
 /// Determine whether a set of granted permissions satisfies every required permission.
@@ -225,6 +234,11 @@ mod tests {
 		let set = PermissionSet::new(vec![UserPermission::ManageUsers]);
 		assert!(set.contains(UserPermission::ManageUsers));
 		assert!(set.contains(UserPermission::CreateUser));
+		assert!(set.contains(UserPermission::UpdateUser));
+		assert!(permissions_satisfy(
+			&[UserPermission::ManageUsers],
+			UserPermission::UpdateUser
+		));
 		assert!(!set.contains(UserPermission::AccessKoboSync));
 	}
 

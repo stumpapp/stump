@@ -64,7 +64,9 @@ impl Guard for PermissionGuard {
 	async fn check(&self, ctx: &Context<'_>) -> Result<()> {
 		let AuthContext { user, .. } = ctx.data::<AuthContext>()?;
 
-		if self.is_authorized(user) {
+		if user.is_locked {
+			Err(error_message::LOCKED_ACCOUNT.into())
+		} else if self.is_authorized(user) {
 			Ok(())
 		} else {
 			Err(error_message::FORBIDDEN_ACTION.into())

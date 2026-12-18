@@ -11,9 +11,10 @@ use models::{
 	},
 };
 use sea_orm::{Set, Unchanged, prelude::*};
+use stump_core::image::ImageProcessorOptionsExt;
 
 #[derive(Debug, InputObject)]
-pub struct CreateOrUpdateLibraryInput {
+pub struct CreateLibraryInput {
 	pub name: String,
 	pub path: String,
 	pub description: Option<String>,
@@ -22,28 +23,45 @@ pub struct CreateOrUpdateLibraryInput {
 	pub config: Option<LibraryConfigInput>,
 	#[graphql(default = true)]
 	pub scan_after_persist: bool,
+	pub oidc_groups: MaybeUndefined<Vec<String>>,
+	/// The IDs for users besides the creator who should have access to the new library
+	///
+	/// Note: ignored by `into_active_model` and should be handled before
+	pub allowed_user_ids: MaybeUndefined<Vec<String>>,
 }
 
-impl CreateOrUpdateLibraryInput {
+impl CreateLibraryInput {
 	pub fn into_active_model(
 		self,
 	) -> (library::ActiveModel, library_config::ActiveModel) {
-		let CreateOrUpdateLibraryInput {
+		let CreateLibraryInput {
 			name,
 			description,
 			path,
 			emoji,
 			config,
+			oidc_groups,
 			..
 		} = self;
 
 		let id = Uuid::new_v4().to_string();
+		let oidc_groups = match oidc_groups {
+			MaybeUndefined::Undefined => Default::default(),
+			MaybeUndefined::Null => Set(None),
+			MaybeUndefined::Value(groups) => {
+				Set((!groups.is_empty()).then(|| groups.join(",")))
+			},
+		};
+
 		let library = library::ActiveModel {
 			id: Set(id.clone()),
 			name: Set(name),
 			description: Set(description),
 			path: Set(path),
 			emoji: Set(emoji),
+			// TODO(oidc): probably good to assert there is overlap between user creating
+			// library and the oidc_groups, but fine for now
+			oidc_groups,
 			..Default::default()
 		};
 
@@ -264,6 +282,10 @@ impl PatchLibraryConfigInput {
 			self.process_metadata.unwrap_or(model.process_metadata),
 			oneshots,
 		)?;
+
+		if let MaybeUndefined::Value(thumbnail_config) = &self.thumbnail_config {
+			thumbnail_config.validate()?;
+		}
 
 		let PatchLibraryConfigInput {
 			convert_rar_to_zip,

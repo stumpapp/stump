@@ -1,13 +1,13 @@
 use openidconnect::{
-	AuthorizationCode, Client, ClientId, ClientSecret, CsrfToken, EmptyAdditionalClaims,
-	EndpointMaybeSet, EndpointNotSet, EndpointSet, IssuerUrl, Nonce, OAuth2TokenResponse,
-	PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, StandardErrorResponse,
-	TokenResponse,
+	AdditionalClaims, AuthorizationCode, Client, ClientId, ClientSecret, CsrfToken,
+	EmptyExtraTokenFields, EndpointMaybeSet, EndpointNotSet, EndpointSet, IdTokenFields,
+	IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier,
+	RedirectUrl, Scope, StandardErrorResponse, StandardTokenResponse, TokenResponse,
 	core::{
-		CoreAuthDisplay, CoreAuthPrompt, CoreAuthenticationFlow, CoreClient,
-		CoreErrorResponseType, CoreGenderClaim, CoreJsonWebKey,
-		CoreJweContentEncryptionAlgorithm, CoreProviderMetadata, CoreRevocableToken,
-		CoreRevocationErrorResponse, CoreTokenIntrospectionResponse, CoreTokenResponse,
+		CoreAuthDisplay, CoreAuthPrompt, CoreAuthenticationFlow, CoreErrorResponseType,
+		CoreGenderClaim, CoreJsonWebKey, CoreJweContentEncryptionAlgorithm,
+		CoreJwsSigningAlgorithm, CoreProviderMetadata, CoreRevocableToken,
+		CoreRevocationErrorResponse, CoreTokenIntrospectionResponse, CoreTokenType,
 		CoreUserInfoClaims,
 	},
 };
@@ -16,16 +16,33 @@ use stump_core::config::OidcConfig;
 
 use crate::errors::APIError;
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct StumpAdditionalClaims(pub serde_json::Value);
+impl AdditionalClaims for StumpAdditionalClaims {}
+
+/// this alias is to workaround the fact that `CoreTokenResponse` is not generic over the additional claims type,
+/// so when i changed to the `StumpAdditionalClaims` type, it broke the `TokenResponse` bound on the client methods
+pub type StumpTokenResponse = StandardTokenResponse<
+	IdTokenFields<
+		StumpAdditionalClaims,
+		EmptyExtraTokenFields,
+		CoreGenderClaim,
+		CoreJweContentEncryptionAlgorithm,
+		CoreJwsSigningAlgorithm,
+	>,
+	CoreTokenType,
+>;
+
 // lol this is an absurd type alias
 pub type StumpOidcClient = Client<
-	EmptyAdditionalClaims,
+	StumpAdditionalClaims,
 	CoreAuthDisplay,
 	CoreGenderClaim,
 	CoreJweContentEncryptionAlgorithm,
 	CoreJsonWebKey,
 	CoreAuthPrompt,
 	StandardErrorResponse<CoreErrorResponseType>,
-	CoreTokenResponse,
+	StumpTokenResponse,
 	CoreTokenIntrospectionResponse,
 	CoreRevocableToken,
 	CoreRevocationErrorResponse,
@@ -117,7 +134,7 @@ impl OidcProvider {
 			))
 		})?;
 
-		Ok(CoreClient::from_provider_metadata(
+		Ok(Client::from_provider_metadata(
 			self.provider_metadata.clone(),
 			ClientId::new(self.client_id.clone()),
 			Some(ClientSecret::new(self.client_secret.clone())),
@@ -152,8 +169,6 @@ pub fn get_oidc_authorize_url(
 	(authorize_url.to_string(), nonce)
 }
 
-// TODO(oidc): Support permissions from OIDC claims? See https://pocket-id.org/docs/client-examples/audiobookshelf for an example
-
 /// Claims extracted from OIDC token
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OidcClaims {
@@ -165,6 +180,18 @@ pub struct OidcClaims {
 	pub name: Option<String>,
 	/// A URL to the user's profile picture, if one exists
 	pub picture: Option<String>,
+	/// Group memberships extracted from the configured claim key,
+	/// empty if claim is not present or key is not configured
+	pub groups: Vec<String>,
+}
+
+fn parse_groups_claim(
+	value: &serde_json::Value,
+) -> Result<Vec<String>, serde_json::Error> {
+	match value {
+		serde_json::Value::String(group) => Ok(vec![group.clone()]),
+		value => serde_json::from_value(value.clone()),
+	}
 }
 
 /// Exchange authorization code for tokens and extract claims
@@ -174,6 +201,7 @@ pub async fn exchange_code_for_claims(
 	code: String,
 	extra_audiences: Vec<String>,
 	pkce_verifier: Option<PkceCodeVerifier>,
+	groups_claim: &str,
 	expected_nonce: Nonce,
 ) -> Result<OidcClaims, APIError> {
 	let mut request = client.exchange_code(AuthorizationCode::new(code))?;
@@ -212,6 +240,28 @@ pub async fn exchange_code_for_claims(
 			APIError::OIDCTokenExchangeFailed(error.to_string())
 		})?;
 
+	let parsed_groups = id_token_claims
+		.additional_claims()
+		.0
+		.get(groups_claim)
+		.map(parse_groups_claim)
+		.transpose();
+
+	let groups = match parsed_groups {
+		Ok(Some(groups)) => groups,
+		Ok(None) => Vec::new(),
+		Err(error) => {
+			tracing::warn!(
+				claim = groups_claim,
+				?error,
+				"OIDC groups claim has an invalid type"
+			);
+			return Err(APIError::InternalServerError(format!(
+				"OIDC groups claim '{groups_claim}' must be a string or an array of strings"
+			)));
+		},
+	};
+
 	Ok(OidcClaims {
 		subject: id_token_claims.subject().to_string(),
 		email: user_info
@@ -226,5 +276,34 @@ pub async fn exchange_code_for_claims(
 			.picture()
 			.and_then(|p| p.get(None))
 			.map(|p| p.to_string()),
+		groups,
 	})
+}
+
+#[cfg(test)]
+mod tests {
+	use super::parse_groups_claim;
+	use serde_json::json;
+
+	#[test]
+	fn test_single_string_groups_claim_is_accepted() {
+		assert_eq!(
+			parse_groups_claim(&json!("readers")).unwrap(),
+			vec!["readers".to_string()]
+		);
+	}
+
+	#[test]
+	fn test_string_array_groups_claim_is_accepted() {
+		assert_eq!(
+			parse_groups_claim(&json!(["readers", "admins"])).unwrap(),
+			vec!["readers".to_string(), "admins".to_string()]
+		);
+	}
+
+	#[test]
+	fn test_malformed_groups_claim_is_rejected() {
+		assert!(parse_groups_claim(&json!(42)).is_err());
+		assert!(parse_groups_claim(&json!(["readers", 42])).is_err());
+	}
 }

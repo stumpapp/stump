@@ -6,7 +6,6 @@ import { useMediaMatch } from 'rooks'
 
 import { SceneContainer } from '@/components/container'
 import { GenericSettingsHeader } from '@/components/settings'
-import { useAppContext } from '@/context'
 import { usePreferences } from '@/hooks/usePreferences'
 import { useTranslate } from '@/hooks/useTranslate'
 
@@ -47,26 +46,9 @@ export default function UserSmartListLayout() {
 		list,
 	})
 
-	const { user } = useAppContext()
-
-	/**
-	 * Whether or not the current user is the creator of the smart list
-	 */
-	const isCreator = useMemo(
-		() => !!list?.creatorId && list?.creatorId === user.id,
-		[user.id, list?.creatorId],
-	)
-
-	/**
-	 * The access role of the current user for this smart list. This is used to determine
-	 * what actions the user can take on the list
-	 *
-	 * TODO: Support actual roles from the backend, i.e. Writer, CoCreator, Creator, Reader
-	 */
-	const viewerRole = useMemo<AccessRole>(
-		() => (isCreator || user.isServerOwner ? AccessRole.CoCreator : AccessRole.Reader),
-		[isCreator, user.isServerOwner],
-	)
+	const viewerRole = list?.viewerRole ?? AccessRole.Reader
+	// ^ the fallback is realistically fine, since they wouldn't otherwise
+	// have access to the node if not at least reader
 
 	// Create scoped store with default grouping from the list
 	// oxlint-disable-next-line react/refs
@@ -91,8 +73,7 @@ export default function UserSmartListLayout() {
 		return null
 	}
 
-	// TODO: redirect for these?
-	if (!list || !meta) {
+	if (!list || !meta || !viewerRole) {
 		throw new Error(t(withLocaleKey('smartListNotFound')))
 	}
 

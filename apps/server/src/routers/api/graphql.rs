@@ -15,6 +15,7 @@ use graphql::{
 	data::{AuthContext, ServiceContext},
 	schema::{AppSchema, build_schema},
 };
+use models::shared::enums::UserPermission;
 use tower_sessions::Session;
 
 use crate::{config::state::AppState, errors::APIError};
@@ -39,8 +40,11 @@ async fn playground(
 	Extension(req_ctx): Extension<AuthContext>,
 	State(ctx): State<AppState>,
 ) -> Result<impl IntoResponse, APIError> {
-	if !req_ctx.user().is_server_owner {
-		return Err(APIError::forbidden_discreet());
+	if !req_ctx
+		.user()
+		.has_permission(UserPermission::AccessGraphQLPlayground)
+	{
+		return Err(APIError::NotFound("Not found".to_string()));
 	}
 
 	Ok(Html(

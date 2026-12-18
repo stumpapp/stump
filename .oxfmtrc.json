@@ -23,6 +23,7 @@
 		"*.hbs",
 		"packages/i18n/src/locales/*.json",
 		"crates/i18n/locales/*.json",
+		"crates/schema.graphql",
 		"CHANGELOG.md",
 		"/src-tauri/capabilities/*.json",
 		"/src-tauri/gen/*.json",

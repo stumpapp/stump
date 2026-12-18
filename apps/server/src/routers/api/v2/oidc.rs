@@ -13,11 +13,14 @@ use axum::{
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
 use graphql::error_message::FORBIDDEN_ACTION;
-use models::entity::{server_config, user};
-use models::services::user::create_user_with_preferences;
+use models::{
+	domain::oidc_sync::bootstrap_permissions,
+	entity::{server_config, user},
+	services::{oidc_sync::sync_oidc_user, user::create_user_with_preferences},
+};
 use sea_orm::{
-	ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Set,
-	entity::prelude::DateTimeWithTimeZone,
+	ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter, Set,
+	TransactionTrait, entity::prelude::DateTimeWithTimeZone,
 };
 use serde::{Deserialize, Serialize};
 use stump_core::image::thumbnail::generate_image_metadata_from_bytes;
@@ -321,6 +324,7 @@ async fn callback(
 		query.code,
 		extra_audiences,
 		Some(pkce_verifier),
+		&oidc_config.groups_claim,
 		expected_nonce,
 	)
 	.await
@@ -331,9 +335,11 @@ async fn callback(
 
 	tracing::debug!(subject = %claims.subject, email = ?claims.email, "OIDC claims received");
 
+	let txn = ctx.conn.begin().await?;
+
 	let existing_user = user::Entity::find()
 		.filter(user::Column::OidcIssuerId.eq(&claims.subject))
-		.one(ctx.conn.as_ref())
+		.one(&txn)
 		.await
 		.map_err(|e| {
 			tracing::error!("Database error finding user: {:?}", e);
@@ -354,8 +360,7 @@ async fn callback(
 
 	let (user_model, is_new_user) = if let Some(user) = existing_user {
 		tracing::debug!(user_id = %user.id, "Existing OIDC user logging in");
-		// TODO(oidc): Re-download avatar from provider if the picture URL has changed?
-		// Currently the avatar is only fetched once at registration
+
 		(user, false)
 	} else {
 		let allow_registration = config
@@ -373,34 +378,64 @@ async fn callback(
 
 		// Determine if this is the first user (should be server owner)
 		let user_count = user::Entity::find()
-			.count(ctx.conn.as_ref())
+			.filter(user::Column::DeletedAt.is_null())
+			.count(&txn)
 			.await
 			.map_err(|e| {
 				tracing::error!(?e, "Failed to count users for OIDC registration");
-				APIError::InternalServerError("Database error".to_string())
+				e
 			})?;
-		let is_server_owner = user_count == 0;
+		let is_first_user = user_count == 0;
 
-		let username = ensure_unique_username(ctx.conn.as_ref(), &claims.email).await?;
+		let username = ensure_unique_username(&txn, &claims.email).await?;
+
+		let initial_permissions = bootstrap_permissions(
+			!is_first_user,
+			Some(&oidc_config.group_permission_mapping),
+			&claims.groups,
+		);
 
 		let active_model = user::ActiveModel {
 			username: Set(username),
 			hashed_password: Set(String::new()), // OIDC users don't have a password
 			oidc_issuer_id: Set(Some(claims.subject.clone())),
 			oidc_email: Set(Some(claims.email.clone())),
-			is_server_owner: Set(is_server_owner),
+			permissions: Set(initial_permissions),
 			..Default::default()
 		};
-		let user =
-			create_user_with_preferences(ctx.conn.as_ref(), active_model, None).await?;
+		let user = create_user_with_preferences(&txn, active_model, None).await?;
 
+		tracing::info!(user_id = %user.id, is_first_user, "Created new OIDC user");
+
+		(user, true)
+	};
+
+	let oidc_group_mapping = (!oidc_config.group_permission_mapping.is_empty())
+		.then(|| oidc_config.group_permission_mapping.clone());
+
+	// if syncing the permissions fails we error, otherwise risk letting a user in with stale permissions
+	// which might be more powerful than the set they now have
+	sync_oidc_user(&txn, &user_model.id, &claims.groups, oidc_group_mapping)
+		.await
+		.map_err(|error| {
+			tracing::error!(?error, user_id = %user_model.id, "Failed to sync OIDC groups and permissions for user!");
+			APIError::InternalServerError(
+				"Failed to synchronize OIDC groups and permissions!".to_string(),
+			)
+		})?;
+
+	txn.commit().await?;
+
+	// TODO(oidc): Re-download avatar from provider if the picture URL has changed?
+	// Currently the avatar is only fetched once at registration
+	if is_new_user {
 		if let Some(picture_url) = &claims.picture {
 			match download_image(picture_url).await {
 				Ok((bytes, ext)) => {
 					let dest_path = ctx
 						.config
 						.avatars_directory()
-						.join(format!("{}.{}", user.id, ext));
+						.join(format!("{}.{}", user_model.id, ext));
 
 					let avatar_meta =
 						match generate_image_metadata_from_bytes(bytes.clone()).await {
@@ -431,7 +466,7 @@ async fn callback(
 										Option<DateTimeWithTimeZone>,
 									>(Some(Utc::now().into())),
 								)
-								.filter(user::Column::Id.eq(user.id.clone()))
+								.filter(user::Column::Id.eq(user_model.id.clone()))
 								.exec(ctx.conn.as_ref())
 								.await
 							{
@@ -444,15 +479,11 @@ async fn callback(
 					}
 				},
 				Err(e) => {
-					tracing::warn!(?e, "Failed to download OIDC avatar — continuing")
+					tracing::warn!(?e, "Failed to download OIDC avatar")
 				},
 			}
 		}
-
-		tracing::info!(user_id = %user.id, is_server_owner = %is_server_owner, "Created new OIDC user");
-
-		(user, true)
-	};
+	}
 
 	if user_model.is_locked {
 		tracing::warn!(user_id = %user_model.id, "Locked user attempted login via OIDC");
@@ -517,7 +548,7 @@ async fn callback(
 
 /// Ensure username is unique by adding a suffix as needed
 async fn ensure_unique_username(
-	db: &sea_orm::DatabaseConnection,
+	db: &impl ConnectionTrait,
 	base_username: &str,
 ) -> APIResult<String> {
 	let mut username = base_username.to_string();

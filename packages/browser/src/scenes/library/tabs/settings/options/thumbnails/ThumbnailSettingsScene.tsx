@@ -36,14 +36,13 @@ export default function ThumbnailSettingsScene() {
 		>) => {
 			patch({
 				config: {
-					...library.config,
 					thumbnailConfig: intoThumbnailConfig(thumbnailConfig),
 					processThumbnailColorsEvenWithoutConfig,
 				},
 				scanAfterPersist: false,
 			})
 		},
-		[patch, library.config],
+		[patch],
 	)
 
 	return (

@@ -237,6 +237,36 @@ async fn test_manage_users_can_set_inherited_permissions_on_another_user() {
 	);
 }
 
+/// a regular user without `CreateUser` cannot create another user
+#[tokio::test]
+async fn test_create_user_requires_create_user_permission() {
+	let app = TestApp::new_with_default_user().await;
+	let user = CreateTestUser {
+		username: "oromei".to_string(),
+		..Default::default()
+	}
+	.insert(&app)
+	.await;
+
+	let response = app
+		.execute_gql_with_token(
+			CREATE_USER,
+			Some(json!({
+				"input": {
+					"username": "should-not-be-created",
+					"password": "password",
+					"permissions": [],
+					"maxSessionsAllowed": null,
+					"ageRestriction": null
+				}
+			})),
+			&user.token,
+		)
+		.await;
+
+	assert_forbidden(&response);
+}
+
 /// a user with ManageUsers cannot grant permissions they do not effectively have when creating a user
 #[tokio::test]
 async fn test_manage_users_create_user_filters_ungrantable_permissions() {

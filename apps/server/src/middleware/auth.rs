@@ -9,10 +9,7 @@ use axum::{
 	response::{IntoResponse, Redirect, Response},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use graphql::{
-	data::{AuthContext, ServiceContext},
-	error_message::FORBIDDEN_ACTION,
-};
+use graphql::data::{AuthContext, ServiceContext};
 use models::{
 	entity::{
 		api_key::{self, APIKeyWithUser},
@@ -267,7 +264,9 @@ pub async fn validate_api_key(
 
 	if user.is_locked {
 		tracing::error!(user_id = %user.id, "Locked user attempted to use an API key");
-		return Err(APIError::Forbidden(FORBIDDEN_ACTION.to_string()));
+		return Err(APIError::Forbidden(
+			api_error_message::LOCKED_ACCOUNT.to_string(),
+		));
 	}
 
 	// Note: we check as a precaution. If a user had the permission revoked, that logic should also

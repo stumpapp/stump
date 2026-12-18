@@ -460,7 +460,11 @@ input CreateLibraryInput {
 	config: LibraryConfigInput
 	scanAfterPersist: Boolean! = true
 	oidcGroups: [String!]
-	"The IDs for users besides the creator who should have access to the new library"
+	"""
+	The IDs for users besides the creator who should have access to the new library
+	
+	Note: ignored by `into_active_model` and should be handled before
+	"""
 	allowedUserIds: [String!]
 }
 

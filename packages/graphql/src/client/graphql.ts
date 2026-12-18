@@ -509,7 +509,11 @@ export type CreateCustomEmojiInput = {
 };
 
 export type CreateLibraryInput = {
-  /** The IDs for users besides the creator who should have access to the new library */
+  /**
+   * The IDs for users besides the creator who should have access to the new library
+   *
+   * Note: ignored by `into_active_model` and should be handled before
+   */
   allowedUserIds?: InputMaybe<Array<Scalars['String']['input']>>;
   config?: InputMaybe<LibraryConfigInput>;
   description?: InputMaybe<Scalars['String']['input']>;

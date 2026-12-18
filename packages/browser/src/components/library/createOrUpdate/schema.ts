@@ -133,11 +133,9 @@ const buildBaseSchema = (
 ) =>
 	z.object({
 		convertRarToZip: z.boolean(),
-		defaultReadingDir: z.enum(['LTR', 'RTL']).optional(),
-		defaultReadingImageScaleFit: z.enum(['AUTO', 'HEIGHT', 'WIDTH', 'NONE']).optional(),
-		defaultReadingMode: z
-			.enum(['PAGED', 'CONTINUOUS_VERTICAL', 'CONTINUOUS_HORIZONTAL'])
-			.optional(),
+		defaultReadingDir: z.enum(ReadingDirection).optional(),
+		defaultReadingImageScaleFit: z.enum(ReadingImageScaleFit).optional(),
+		defaultReadingMode: z.enum(ReadingMode).optional(),
 		description: z.string().nullable().optional(),
 		generateFileHashes: z.boolean(),
 		generateKoreaderHashes: z.boolean(),
@@ -282,6 +280,27 @@ export const formDefaults = (
 })
 
 // TODO: Investigate https://the-guild.dev/graphql/codegen/plugins/typescript/typescript-validation-schema
+
+export const intoLibraryConfigInput = (values: CreateOrUpdateLibrarySchema): LibraryConfigInput => {
+	const { ignoreRules, thumbnailConfig, ...config } = omit(values, [
+		'name',
+		'path',
+		'description',
+		'tags',
+		'scanAfterPersist',
+		'oidcGroups',
+		'allowedUserIds',
+	])
+
+	return {
+		...config,
+		defaultReadingDir: config.defaultReadingDir ?? ReadingDirection.Ltr,
+		defaultReadingImageScaleFit: config.defaultReadingImageScaleFit ?? ReadingImageScaleFit.Height,
+		defaultReadingMode: config.defaultReadingMode ?? ReadingMode.Paged,
+		ignoreRules: ignoreRules.map(({ glob }) => glob),
+		thumbnailConfig: intoThumbnailConfig(thumbnailConfig),
+	} satisfies LibraryConfigInput
+}
 
 export const intoThumbnailConfig = (
 	config: CreateOrUpdateLibrarySchema['thumbnailConfig'],

@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 
 import {
 	CreateOrUpdateLibrarySchema,
-	intoThumbnailConfig,
+	intoLibraryConfigInput,
 } from '@/components/library/createOrUpdate'
 import { CreateSceneHeader } from '@/components/sharedLayout'
 import { useConfetti } from '@/hooks/useConfetti'
@@ -69,25 +69,10 @@ export default function CreateLibraryScene() {
 	 */
 	const handleSubmit = useCallback(
 		(values: CreateOrUpdateLibrarySchema) => {
-			const {
-				name,
-				path,
-				description,
-				tags,
-				scanAfterPersist,
-				ignoreRules,
-				thumbnailConfig,
-				oidcGroups,
-				allowedUserIds,
-				...config
-			} = values
+			const { name, path, description, tags, scanAfterPersist, oidcGroups, allowedUserIds } = values
 
 			const input: CreateLibraryInput = {
-				config: {
-					...config,
-					ignoreRules: ignoreRules.map(({ glob }) => glob),
-					thumbnailConfig: intoThumbnailConfig(thumbnailConfig),
-				} satisfies CreateLibraryInput['config'],
+				config: intoLibraryConfigInput(values),
 				description,
 				name,
 				path,

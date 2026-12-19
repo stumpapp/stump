@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/incompatible-library */
+/* oxlint-disable react/incompatible-library */
 import { useInfiniteSuspenseGraphQL } from '@stump/client'
 import { graphql, LibrarySeriesGridQuery } from '@stump/graphql'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -94,7 +94,7 @@ export default function LibrarySeriesGrid({ libraryId, onSelectSeries }: Props) 
 			rowVirtualizer.measure()
 			columnVirtualizer.measure()
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 		[isAtLeastMedium, isAtLeastSmall],
 	)
 

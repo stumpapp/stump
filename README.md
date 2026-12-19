@@ -40,6 +40,7 @@ Stump is a free and open source comics, manga, and digital book server with OPDS
 - [Similar Projects](#similar-projects)
 - [License](#license)
 - [Attribution](#attribution)
+
 </details>
 
 ## Disclaimer

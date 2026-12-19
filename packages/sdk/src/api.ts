@@ -1,5 +1,5 @@
 import type { TypedDocumentString } from '@stump/graphql'
-import axios, { AxiosInstance, AxiosRequestConfig } from 'axios'
+import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
 
 import { AuthenticationMethod, Configuration } from './configuration'
 import { cacheKeys } from './constants'
@@ -21,6 +21,14 @@ import {
 } from './socket'
 import { GraphQLResponse } from './types/graphql'
 import { formatApiURL } from './utils'
+
+declare module 'axios' {
+	interface AxiosRequestConfig {
+		/** if present will skip the auto-refresh auth when configuring headers for a request */
+		skipAuthRefresh?: boolean
+		// ^ added because it can infinite recurse when each request triggers auto refresh
+	}
+}
 
 export type ApiVersion = 'v1' | 'v2'
 
@@ -58,6 +66,8 @@ export class Api {
 	private axiosInstance: AxiosInstance
 
 	private _tokens?: JwtTokenPair
+	/** an active refresh auth promise held until it completes to prevent duplicate calls */
+	private _refreshPromise?: Promise<JwtTokenPair | undefined>
 	private _apiKey?: string
 
 	/**
@@ -80,6 +90,17 @@ export class Api {
 	 * an annoyingly long timeout)
 	 */
 	private _abortController: AbortController = new AbortController()
+
+	private async applyRequestHeaders(config: InternalAxiosRequestConfig): Promise<void> {
+		if (config.skipAuthRefresh) {
+			const authorizationHeader = config.headers.get('Authorization')
+			config.headers = config.headers.concat(this.customHeaders)
+			if (authorizationHeader) config.headers.set('Authorization', authorizationHeader)
+			// ^ typed as AxiosHeaderValue which includes null and false
+		} else {
+			config.headers = config.headers.concat(await this.getHeaders())
+		}
+	}
 
 	/**
 	 * Create a new instance of the API
@@ -125,7 +146,7 @@ export class Api {
 		})
 
 		instance.interceptors.request.use(async (config) => {
-			config.headers = config.headers.concat(await this.getHeaders())
+			await this.applyRequestHeaders(config)
 			if (this._basicAuth) {
 				config.auth = this._basicAuth
 			}
@@ -152,7 +173,7 @@ export class Api {
 			withCredentials: this.configuration.authMethod === 'session',
 		})
 		instance.interceptors.request.use(async (config) => {
-			config.headers = config.headers.concat(await this.getHeaders())
+			await this.applyRequestHeaders(config)
 			if (this._basicAuth) {
 				config.auth = this._basicAuth
 			}
@@ -202,6 +223,29 @@ export class Api {
 		this._apiKey = token
 	}
 
+	private async refreshTokens(): Promise<JwtTokenPair | undefined> {
+		try {
+			const newTokens = await this.auth.refreshToken()
+			this.tokens = newTokens
+			return newTokens
+		} catch (error) {
+			console.error('Failed to exchange token!', { error })
+			if (
+				axios.isAxiosError(error) &&
+				(error.response?.status === 401 || error.response?.status === 403)
+			) {
+				this.tokens = undefined
+			}
+			return this._tokens
+		} finally {
+			this._refreshPromise = undefined
+		}
+	}
+
+	/**
+	 * Returns the JWT pair if set and not soon-expiring, otherwise attempts to reauthenticate
+	 * via the refresh token
+	 */
 	async getOrRefreshTokens(): Promise<JwtTokenPair | undefined> {
 		const tokens = this._tokens
 
@@ -210,14 +254,12 @@ export class Api {
 		// Let's exchange the token if the expiry is <= 5 minute
 		const expiresAt = new Date(tokens.expiresAt)
 		if (expiresAt <= new Date(Date.now() + 5 * 60 * 1000)) {
-			try {
-				const newTokens = await this.auth.refreshToken()
-				this.tokens = newTokens
-			} catch (error) {
-				console.error('Failed to exchange token!', { error })
-				// If we fail to exchange the token, we should clear it
-				this.tokens = undefined
+			if (!this._refreshPromise) {
+				this._refreshPromise = this.refreshTokens()
 			}
+			// ^ should prevent concurrent invocations
+
+			return this._refreshPromise
 		}
 
 		return this._tokens

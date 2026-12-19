@@ -9,8 +9,8 @@
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",
-		"lint": "eslint .",
-		"format": "eslint --fix . && prettier --config ../../prettier.config.js --ignore-path ../../.prettierignore --write .",
+		"lint": "oxlint .",
+		"format": "oxfmt --write .",
 		"storybook": "storybook dev",
 		"build-storybook": "storybook build",
 		"clean": "rimraf node_modules"
@@ -36,6 +36,7 @@
 		"@radix-ui/react-select": "^2.3.7",
 		"@radix-ui/react-separator": "^1.0.3",
 		"@radix-ui/react-slider": "^1.2.0",
+		"@radix-ui/react-slot": "^1.3.3",
 		"@radix-ui/react-switch": "^1.0.3",
 		"@radix-ui/react-tabs": "^1.0.4",
 		"@radix-ui/react-toast": "^1.1.5",
@@ -53,7 +54,8 @@
 		"react-day-picker": "^8.10.0",
 		"react-dom": "^19.0.0",
 		"react-hook-form": "^7.74.0",
-		"react-router": "^8.3.1",
+		"react-router": "^8.5.3",
+		"react-use": "^17.6.0",
 		"tailwind-merge": "^3.5.0",
 		"tailwindcss-shadow-fill": "^1.0.1",
 		"tailwindcss-text-fill": "^0.2.0",
@@ -63,6 +65,7 @@
 	},
 	"devDependencies": {
 		"@storybook/addon-themes": "^10.6.5",
+		"@storybook/react": "^10.6.5",
 		"@storybook/react-vite": "^10.6.5",
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.2.2",
@@ -70,7 +73,7 @@
 		"@types/react-dom": "^19.0.0",
 		"storybook": "^10.6.5",
 		"tailwindcss": "^4.2.2",
-		"typescript": "^5.4.5",
+		"typescript": "^6.0.3",
 		"vite": "^8.3.5"
 	}
 }

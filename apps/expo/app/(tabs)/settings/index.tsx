@@ -1,33 +1,19 @@
-import { Platform, View } from 'react-native'
+import { View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 
 import { ContactInformation, DeviceSection, SupportInformation } from '~/components/appSettings'
 import { AppDataUsageLink } from '~/components/appSettings/management'
 import {
-	AppLanguage,
-	AppPrimaryColor,
-	AppTheme,
 	AutoSyncLocalData,
-	DefaultServer,
 	DeleteDatabase,
-	DisableDismissGesture,
-	DisableProgressTracking,
 	DisplayLanguageKeys,
 	EnableDebugAnalytics,
-	EpubSettings,
 	ImageCacheActions,
-	ImageReaderSettings,
 	MaskUrls,
-	MaxPageViewingSeconds,
 	PerformanceMonitor,
-	PreferMinimalReader,
-	PreferNativePdf,
+	ReadingPreferences,
 	ReduceAnimations,
-	TextCasePreference,
-	ThumbnailPlaceholder,
-	ThumbnailRatio,
-	ThumbnailResizeMode,
-	TintListBackground,
+	UiPreferences,
 } from '~/components/appSettings/preferences'
 import { BookClubsEnabled } from '~/components/appSettings/stump'
 import { Card } from '~/components/ui'
@@ -45,27 +31,8 @@ export default function Screen() {
 			bottomOffset={7 + 49 + 10}
 		>
 			<View className="gap-8 p-4 tablet:p-6 flex-1 bg-background">
-				<Card label={t(getSectionLabelKey('preferences'))}>
-					<AppTheme />
-					<AppPrimaryColor />
-					<AppLanguage />
-					<TextCasePreference />
-					<DefaultServer />
-					<ThumbnailRatio />
-					<ThumbnailPlaceholder />
-					<ThumbnailResizeMode />
-					<TintListBackground />
-				</Card>
-
-				<Card label={t(getSectionLabelKey('reading'))}>
-					<PreferNativePdf />
-					<PreferMinimalReader />
-					{Platform.OS === 'ios' && <DisableDismissGesture />}
-					<MaxPageViewingSeconds />
-					<DisableProgressTracking />
-					<ImageReaderSettings />
-					<EpubSettings />
-				</Card>
+				<UiPreferences />
+				<ReadingPreferences />
 
 				<DeviceSection />
 

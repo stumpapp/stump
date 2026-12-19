@@ -1,5 +1,5 @@
 // NOTE: Don't use this unless necessary!
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export type Any = any
 
 // TODO: Rename all the `primitives.tsx` files to `base-js.tsx` or similar for obv reasons against using that language

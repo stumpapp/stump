@@ -321,7 +321,10 @@ impl ActiveModelBehavior for ActiveModel {
 				self.id = ActiveValue::Set(Uuid::new_v4().to_string());
 			}
 			self.created_at = ActiveValue::Set(DateTimeWithTimeZone::from(Utc::now()));
-			self.is_locked = ActiveValue::Set(false);
+			if self.is_locked.is_not_set() {
+				self.is_locked = ActiveValue::Set(false);
+			}
+			// ^ pretty much only during tests, creating a locked user would be a bit silly otherwise to me
 		}
 
 		Ok(self)

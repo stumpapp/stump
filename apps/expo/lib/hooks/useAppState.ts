@@ -41,6 +41,6 @@ export const useAppState = ({ onStateChanged }: Params) => {
 		}
 	}, [onStateChanged])
 
-	// eslint-disable-next-line react-hooks/refs
+	// oxlint-disable-next-line react/refs
 	return appState.current
 }

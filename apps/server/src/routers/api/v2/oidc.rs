@@ -12,6 +12,7 @@ use axum::{
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
+use graphql::error_message::FORBIDDEN_ACTION;
 use models::entity::{server_config, user};
 use models::services::user::create_user_with_preferences;
 use sea_orm::{
@@ -338,6 +339,18 @@ async fn callback(
 			tracing::error!("Database error finding user: {:?}", e);
 			APIError::InternalServerError("Database error".to_string())
 		})?;
+
+	if existing_user
+		.as_ref()
+		.is_some_and(|u| u.deleted_at.is_some())
+	{
+		let user = existing_user
+			.as_ref()
+			.map(|u| u.username.clone())
+			.unwrap_or_else(|| claims.email.clone());
+		tracing::warn!(?user, "Soft-deleted user attempted login via OIDC");
+		return Err(APIError::Forbidden(FORBIDDEN_ACTION.to_string()));
+	}
 
 	let (user_model, is_new_user) = if let Some(user) = existing_user {
 		tracing::debug!(user_id = %user.id, "Existing OIDC user logging in");

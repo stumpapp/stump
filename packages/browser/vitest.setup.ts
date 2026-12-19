@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 import 'cross-fetch/polyfill'
 import './src/__mocks__/pointerCapture'
 

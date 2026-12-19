@@ -5,6 +5,7 @@ import {
 	type EpubNavigatorListeners,
 	EpubPreferences,
 	type IEpubPreferences,
+	type IInjectableRule,
 } from '@readium/navigator'
 import type { BasicTextSelection } from '@readium/navigator-html-injectables'
 import { Link, Locator, Publication } from '@readium/shared'
@@ -15,6 +16,7 @@ import { publicUrl } from '@/utils/publicUrl'
 
 import { clearFramesSelection } from '../annotations/clearSelection'
 import { locatorToHref, resolvePublicationLinkLocator } from './locator'
+import { isVerticalWritingPublication } from './preferences'
 import {
 	attachFrameReloadGuard,
 	patchDurableIframeSrc,
@@ -64,6 +66,8 @@ export type ReadiumNavigatorApi = {
 
 const MIN_VIEWPORT_PX = 1
 const ANNOTATIONS_GROUP = 'annotations'
+const VERTICAL_WRITING_OVERRIDE_CSS =
+	':root[style*="readium-noVerticalPagination-on"] body { overflow: visible !important; }'
 // A safety cap prevents a hidden/unmounted reader from waiting forever for ResizeObserver.
 const VIEWPORT_READY_TIMEOUT_MS = 5_000
 
@@ -287,6 +291,23 @@ export function useReadiumNavigator({
 						? new URL(publicUrl('/assets/fonts/fonts.css'), window.location.origin).href
 						: '/assets/fonts/fonts.css'
 
+				const isVerticalWriting = isVerticalWritingPublication(publication)
+				const verticalRules: IInjectableRule[] = isVerticalWriting
+					? [
+							{
+								resources: [/.*/],
+								append: [
+									{
+										as: 'link',
+										rel: 'stylesheet',
+										target: 'head',
+										blob: new Blob([VERTICAL_WRITING_OVERRIDE_CSS], { type: 'text/css' }),
+									},
+								],
+							},
+						]
+					: []
+
 				navigator = new EpubNavigator(
 					container,
 					publication,
@@ -309,6 +330,7 @@ export function useReadiumNavigator({
 										},
 									],
 								},
+								...verticalRules,
 							],
 							allowedDomains,
 						},

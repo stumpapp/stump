@@ -51,10 +51,6 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 	const panzoomRef = useRef<ReturnType<typeof Panzoom> | null>(null)
 	const toolbarToggleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-	/**
-	 * Whether the user has panned (as opposed to tapped) since the last check. Used to
-	 * suppress the click handler which toggles the toolbar.
-	 */
 	const panningDetected = useRef(false)
 
 	/**
@@ -204,18 +200,13 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 			}
 
 			/**
-			 * Pan & zoom for the page set. `maxScale: 4` allows the double-tap
-			 * zoom levels (2x, 2.5x, 3x, 4x) without being clamped down to 2.5x
-			 * immediately after zooming. The default '50% 50%' transform origin
-			 * is correct here (pageSet holder is centered by the flex layout).
-			 * No manual origin calculation, which would clamp the content to the
-			 * right edge when pageSetWidth is 0 on first render.
+			 * Pan & zoom for the page set.
 			 */
 			const pz = Panzoom(pageSetElement, {
 				noBind: true,
 				cursor: 'default',
 				minScale: 0.8,
-				maxScale: 2.5,
+				maxScale: 4,
 				origin: panzoomOriginCalculation(),
 				//contain: 'outside',
 			})
@@ -283,7 +274,7 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 
 	/**
 	 * A callback to actually change the page. This should not be called directly, but rather
-	 * through `handleLeftwardPageChange` and `handleRightwardPageChange` callbacks to
+	 * through the `handleLeftwardPageChange` and `handleRightwardPageChange` callbacks to
 	 * ensure that the reading direction is respected.
 	 *
 	 * @param newPage The new page to navigate to (1-indexed)

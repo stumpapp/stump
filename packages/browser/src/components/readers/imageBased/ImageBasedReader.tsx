@@ -43,12 +43,7 @@ export default function ImageBasedReader({ media, isIncognito, initialPage, onPr
 	const { sdk } = useSDK()
 	const paths = usePaths()
 
-	/**
-	 * The media API controller. This is memoized because `sdk.media` is a getter which
-	 * creates a new instance on every access, which would invalidate any callback
-	 * depending on it.
-	 */
-	const mediaApi = useMemo(() => sdk.media, [sdk])
+	const mediaApi = sdk.media
 
 	const client = useQueryClient()
 	const navigate = useNavigate()

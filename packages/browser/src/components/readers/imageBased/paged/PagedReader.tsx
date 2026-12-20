@@ -255,9 +255,6 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 	const resetPanZoom = useCallback(() => {
 		panzoomRef.current?.reset({ animate: false })
 	}, [])
-	useEffect(() => {
-		resetPanZoom()
-	}, [currentPage, resetPanZoom])
 
 	const currentSetIdx = useMemo(
 		() => pageSets.findIndex((set) => set.includes(currentPage - 1)),

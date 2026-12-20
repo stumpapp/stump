@@ -1,7 +1,7 @@
 import { BookImageScaling } from '@stump/client'
 import { cn } from '@stump/components'
 import { ReadingDirection, ReadingImageScaleFit } from '@stump/graphql'
-import React, { forwardRef, useCallback, useMemo, useRef, useState, useEffect } from 'react'
+import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { EntityImage } from '@/components/entity'
 import { useBookPreferences } from '@/scenes/book/reader/useBookPreferences'

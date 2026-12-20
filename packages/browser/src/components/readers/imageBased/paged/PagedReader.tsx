@@ -1,7 +1,9 @@
 import Panzoom from '@panzoom/panzoom'
 import { renderScaleForZoom } from '@stump/sdk'
 import clsx from 'clsx'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { Hotkey } from 'react-hotkeys-hook/dist/types'
 import { useMediaMatch, useWindowSize } from 'rooks'
@@ -86,10 +88,6 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 
 		const parentElement = pageSetElement.parentElement
 		if (!parentElement) return
-
-		if (panzoomRef.current) {
-			panzoomRef.current.destroy()
-		}
 
 		/**
 		 * Track the current zoom level. When the bucketed render scale changes, request a
@@ -442,6 +440,17 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 	)
 }
 
+function cursorFromIcon(Icon: React.ComponentType<{ className?: string }>): string {
+	const svg = renderToStaticMarkup(
+		<Icon color="white" strokeWidth={4} style={{ filter: 'drop-shadow(0 0 2px black)' }} />,
+	)
+	const encoded = encodeURIComponent(svg)
+	return `url('data:image/svg+xml;utf8,${encoded}') 16 16, auto`
+}
+
+const CURSOR_LEFT = cursorFromIcon(ChevronLeft)
+const CURSOR_RIGHT = cursorFromIcon(ChevronRight)
+
 type SideBarControlProps = {
 	/** A callback that is called when the sidebar is clicked */
 	onClick: () => void
@@ -471,6 +480,7 @@ function SideBarControl({ onClick, position, fixed, disabled }: SideBarControlPr
 			onClick={onClick}
 			style={{
 				pointerEvents: disabled ? 'none' : undefined,
+				cursor: position === 'left' ? CURSOR_LEFT : CURSOR_RIGHT,
 			}}
 		/>
 	)

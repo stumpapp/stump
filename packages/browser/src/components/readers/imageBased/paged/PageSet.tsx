@@ -13,12 +13,11 @@ type Props = {
 	currentPage: number
 	getPageUrl: (page: number) => string
 	onPageClick: (e: React.MouseEvent) => void
-	onPageDoubleClick: () => void
 	isZoomed?: boolean
 }
 
 const PageSet = forwardRef<HTMLDivElement, Props>(
-	({ currentPage, getPageUrl, onPageClick, onPageDoubleClick, isZoomed }, ref) => {
+	({ currentPage, getPageUrl, onPageClick, isZoomed }, ref) => {
 		const { setPageSize, book, pageSets } = useImageBaseReaderContext()
 		const {
 			bookPreferences: { imageScaling, brightness, readingDirection },
@@ -72,7 +71,6 @@ const PageSet = forwardRef<HTMLDivElement, Props>(
 							page={idx + 1}
 							getPageUrl={getPageUrl}
 							onPageClick={onPageClick}
-							onPageDoubleClick={onPageDoubleClick}
 							upsertDimensions={upsertDimensions}
 							imageScaling={imageScaling}
 							isZoomed={isZoomed}
@@ -85,7 +83,6 @@ const PageSet = forwardRef<HTMLDivElement, Props>(
 							page={idx + 1}
 							getPageUrl={getPageUrl}
 							onPageClick={() => {}}
-							onPageDoubleClick={() => {}}
 							upsertDimensions={() => {}}
 							imageScaling={imageScaling}
 							style={{
@@ -119,7 +116,6 @@ const _Page = ({
 	page,
 	getPageUrl,
 	onPageClick,
-	onPageDoubleClick,
 	upsertDimensions,
 	imageScaling: { scaleToFit },
 	style,
@@ -181,7 +177,6 @@ const _Page = ({
 				err.target.src = publicUrl('/assets/favicon.png')
 			}}
 			onClick={onPageClick}
-			onDoubleClick={onPageDoubleClick}
 		/>
 	)
 }

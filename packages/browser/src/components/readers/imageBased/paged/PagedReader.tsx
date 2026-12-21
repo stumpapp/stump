@@ -165,9 +165,11 @@ function PagedReader({ currentPage, onPageChange }: PagedReaderProps) {
 			if (zoomed) {
 				panzoomRef.current?.reset({ animate: false })
 			} else {
+				// Convert viewport coords to pageSetElement-relative coords for custom origin
+				const rect = pageSetElement.getBoundingClientRect()
 				panzoomRef.current?.zoomToPoint(
 					zoomLevel,
-					{ clientX: event.clientX, clientY: event.clientY },
+					{ clientX: event.clientX - rect.left, clientY: event.clientY - rect.top },
 					{ animate: false },
 				)
 			}

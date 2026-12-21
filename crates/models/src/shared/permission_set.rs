@@ -122,9 +122,11 @@ impl AssociatedPermission for UserPermission {
 				vec![UserPermission::UpdateUser, UserPermission::ReadUsers]
 			},
 			UserPermission::ManageUserSessions => vec![UserPermission::ReadUsers],
-			UserPermission::ManageUsers => {
-				vec![UserPermission::DeleteUser, UserPermission::CreateUser]
-			},
+			UserPermission::ManageUsers => vec![
+				UserPermission::DeleteUser,
+				UserPermission::CreateUser,
+				UserPermission::LockUser,
+			],
 			UserPermission::ReadBackgroundJobs => {
 				vec![UserPermission::ReadEvents]
 				// ^ it would feel a little weird to be able to see jobs but not their events
@@ -230,10 +232,10 @@ mod tests {
 
 	#[test]
 	fn test_contains_resolves_associated_permissions() {
-		// ManageUsers transitively grants CreateUser via associations.
 		let set = PermissionSet::new(vec![UserPermission::ManageUsers]);
 		assert!(set.contains(UserPermission::ManageUsers));
 		assert!(set.contains(UserPermission::CreateUser));
+		assert!(set.contains(UserPermission::LockUser));
 		assert!(set.contains(UserPermission::UpdateUser));
 		assert!(permissions_satisfy(
 			&[UserPermission::ManageUsers],

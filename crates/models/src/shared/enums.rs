@@ -876,7 +876,7 @@ pub enum UserPermission {
 	LockUser,
 	/// Grant access to view and manage active sessions and auth tokens for other users
 	ManageUserSessions,
-	/// Grant access to manage users (create,edit,delete)
+	/// Grant access to manage users (create, edit, delete, etc)
 	ManageUsers,
 	/// Grant access to read notifiers
 	ReadNotifier,

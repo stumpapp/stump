@@ -16,13 +16,13 @@ import { publicUrl } from '@/utils/publicUrl'
 
 import { clearFramesSelection } from '../annotations/clearSelection'
 import { locatorToHref, resolvePublicationLinkLocator } from './locator'
-import { isVerticalWritingPublication } from './preferences'
 import {
 	attachFrameReloadGuard,
 	patchDurableIframeSrc,
 	patchHiddenFrameAnimationFrames,
 	recoverBlankFrames,
 } from './patchDurableIframeSrc'
+import { isVerticalWritingPublication } from './preferences'
 
 type LoadState = { status: 'idle' | 'loading' | 'ready' } | { status: 'error'; message: string }
 

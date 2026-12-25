@@ -133,6 +133,15 @@ pub struct StumpConfig {
 	#[setting(default = 2)]
 	pub parallelism_multiplier: usize,
 
+	/// How many series a library scan processes at the same time. Each series still builds
+	/// its books concurrently (see `parallelism_multiplier`). 1 restores the old sequential scan
+	#[setting(default = 8)]
+	pub scan_series_concurrency: usize,
+
+	/// The maximum number of pooled database connections (default: 32)
+	#[setting(default = 32)]
+	pub max_db_connections: u32,
+
 	/// The maximum size in bytes of an image upload
 	#[setting(default = DEFAULT_UPLOAD_SIZE)]
 	pub max_image_upload_size: usize,

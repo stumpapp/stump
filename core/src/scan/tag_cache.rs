@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use models::entity::tag;
-use sea_orm::{Iterable, Set, prelude::*};
+use sea_orm::{Iterable, Set, prelude::*, sea_query::OnConflict};
 
 use crate::{
 	database::{self, SQLITE_BIND_LIMIT},
@@ -50,12 +50,31 @@ impl TagCache {
 			let tag_cols = tag::Column::iter().count();
 			let batch_size = database::get_insert_batch_size(tag_cols);
 			for chunk in missing.chunks(batch_size) {
-				let inserted = tag::Entity::insert_many(chunk.to_vec())
-					.exec_with_returning(conn)
+				// Series are scanned concurrently, so another task may insert the same tag
+				// between the lookup above and this insert
+				tag::Entity::insert_many(chunk.to_vec())
+					.on_conflict(
+						OnConflict::column(tag::Column::Name)
+							.do_nothing()
+							.to_owned(),
+					)
+					.do_nothing()
+					.exec(conn)
 					.await
 					.map_err(CoreError::from)?;
+			}
 
-				for row in inserted {
+			let missing_names: Vec<String> = all_tag_names
+				.iter()
+				.filter(|n| !map.contains_key(*n))
+				.cloned()
+				.collect();
+			for chunk in missing_names.chunks(SQLITE_BIND_LIMIT) {
+				let rows = tag::Entity::find()
+					.filter(tag::Column::Name.is_in(chunk.to_vec()))
+					.all(conn)
+					.await?;
+				for row in rows {
 					map.insert(row.name, row.id);
 				}
 			}

@@ -65,7 +65,9 @@ pub(crate) fn file_updated_since_scan(
 		let system_time_converted: DateTime<Utc> = system_time.into();
 		let media_modified_at = last_modified_at.with_timezone(&Utc);
 		tracing::trace!(?system_time_converted, ?media_modified_at);
-		system_time_converted > media_modified_at
+		// Postgres stores microseconds, while file systems like ext4 report nanoseconds. Compared
+		// as is, every file with a sub-microsecond mtime looks modified and is rebuilt on every scan
+		system_time_converted.timestamp_micros() > media_modified_at.timestamp_micros()
 	} else {
 		tracing::error!(
 			path = ?entry.path(),

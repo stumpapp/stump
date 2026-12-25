@@ -618,6 +618,19 @@ pub async fn walk_series(
 		.map(|(_, media)| media.id)
 		.collect::<Vec<String>>();
 
+	// The walk trusts archive extensions. New files are checked by content once, so that
+	// e.g. a broken download which is a single JPEG named .cbz is ignored as before
+	let (media_to_create, unsupported): (Vec<PathBuf>, Vec<PathBuf>) =
+		tokio::task::spawn_blocking(move || {
+			media_to_create
+				.into_iter()
+				.partition(|path| path.is_supported_content())
+		})
+		.await
+		.map_err(|e| {
+			CoreError::InternalError(format!("Series content check panicked: {e}"))
+		})?;
+	let ignored_files = ignored_files + unsupported.len() as u64;
 	let to_create = media_to_create.len();
 	tracing::trace!(to_create, "Found media to create");
 
@@ -802,6 +815,18 @@ pub async fn walk_oneshots(
 		});
 	// ^ to_create = series+media pair, remaining_paths = media check for visit (mtimes)
 
+	// New files are checked by content once, see walk_series
+	let (to_create, unsupported): (Vec<PathBuf>, Vec<PathBuf>) =
+		tokio::task::spawn_blocking(move || {
+			to_create
+				.into_iter()
+				.partition(|path| path.is_supported_content())
+		})
+		.await
+		.map_err(|e| {
+			CoreError::InternalError(format!("Oneshot content check panicked: {e}"))
+		})?;
+
 	// TODO: selection to reduce query
 	let existing_books = media::Entity::find()
 		.filter(
@@ -864,7 +889,7 @@ pub async fn walk_oneshots(
 
 	Ok(WalkedOneshots {
 		seen_files: (to_create.len() + book_operations.len()) as u64,
-		ignored_files: ignored_files.len() as u64,
+		ignored_files: (ignored_files.len() + unsupported.len()) as u64,
 		to_create,
 		book_operations,
 		pending_oneshot_conversions,

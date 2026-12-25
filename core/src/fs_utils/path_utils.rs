@@ -36,6 +36,9 @@ pub trait PathUtils {
 	fn is_default_ignored(&self) -> bool;
 	/// Returns true if the file is an image.
 	fn is_supported(&self) -> bool;
+	/// Like [`PathUtils::is_supported`], but always reads the start of the file instead of
+	/// trusting an archive extension. Meant for files which are not in the database yet
+	fn is_supported_content(&self) -> bool;
 	/// Returns true if the file is an image.
 	fn is_image(&self) -> bool;
 }
@@ -120,6 +123,10 @@ impl PathUtils for Path {
 		{
 			return true;
 		}
+		self.is_supported_content()
+	}
+
+	fn is_supported_content(&self) -> bool {
 		let content_type = ContentType::from_path(self);
 		content_type.is_zip()
 			|| content_type.is_rar()

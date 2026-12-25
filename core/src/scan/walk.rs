@@ -69,7 +69,7 @@ pub struct WalkerCtx {
 	pub options: ScanOptions,
 	/// Stored directory mtimes, loaded at scan start to be used for
 	/// short-circuiting directories that have not been modified since the last scan
-	pub dir_mtimes: HashMap<String, u64>,
+	pub dir_mtimes: Arc<HashMap<String, u64>>,
 	/// The series ID for this walk, if scoped to a specific series
 	pub series_id: Option<String>,
 	pub library_id: Option<String>,
@@ -148,7 +148,9 @@ pub async fn walk_library(
 				// which allows us to add it as a series when there are media items in it
 				.min_depth(0)
 				.into_iter()
-				.filter_entry(|e| e.path().is_dir())
+				// The type from the directory listing needs no stat call per file. The walker
+				// does not follow links, so this only differs for symlinks, which it skips anyway
+				.filter_entry(|e| e.file_type().is_dir())
 				.filter_map(Result::ok)
 				.partition_map(|entry| {
 					let entry_path = entry.path();
@@ -421,7 +423,7 @@ pub async fn walk_series(
 					Some(Ok(entry)) => {
 						let entry_path = entry.path();
 
-						if entry_path.is_dir() {
+						if entry.file_type().is_dir() {
 							let path_str = entry_path.to_string_lossy().into_owned();
 							seen_directories += 1;
 							if path_str != root_str

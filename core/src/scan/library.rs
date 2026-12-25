@@ -5,6 +5,7 @@ use std::{
 };
 
 use async_graphql::SimpleObject;
+use futures::StreamExt;
 use models::{
 	entity::{
 		library, library_config, library_scan_record, media, metadata_provider_config,
@@ -13,9 +14,9 @@ use models::{
 	services::scanned_directory::stored_mtimes_under_path,
 	shared::enums::{FileStatus, OrganizationMode, SeriesKind},
 };
-use futures::StreamExt;
 use sea_orm::{
-	DatabaseBackend, QuerySelect, Set, TransactionTrait, prelude::*, sea_query::OnConflict,
+	DatabaseBackend, QuerySelect, Set, TransactionTrait, prelude::*,
+	sea_query::OnConflict,
 };
 use serde::{Deserialize, Serialize};
 

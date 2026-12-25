@@ -10,12 +10,24 @@ const INDEXES: &[(&str, &str, &str)] = &[
 	("idx_series_tags_series_id", "series_tags", "series_id"),
 	("idx_series_tags_tag_id", "series_tags", "tag_id"),
 	("idx_library_tags_library_id", "library_tags", "library_id"),
-	("idx_library_configs_library_id", "library_configs", "library_id"),
+	(
+		"idx_library_configs_library_id",
+		"library_configs",
+		"library_id",
+	),
 	("idx_favorite_media_media_id", "favorite_media", "media_id"),
 	("idx_bookmarks_media_id", "bookmarks", "media_id"),
-	("idx_media_annotations_media_id", "media_annotations", "media_id"),
+	(
+		"idx_media_annotations_media_id",
+		"media_annotations",
+		"media_id",
+	),
 	("idx_reviews_media_id", "reviews", "media_id"),
-	("idx_journal_entries_media_id", "journal_entries", "media_id"),
+	(
+		"idx_journal_entries_media_id",
+		"journal_entries",
+		"media_id",
+	),
 ];
 
 #[derive(DeriveMigrationName)]

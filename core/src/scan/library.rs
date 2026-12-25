@@ -268,13 +268,13 @@ impl LibraryScanJob {
 		})
 	}
 
-	/// The number of series to scan at once. SQLite allows a single writer only, so concurrent
-	/// series would mostly wait on each other there
+	/// The number of series to scan at once. Only Postgres scans concurrently: SQLite allows a
+	/// single writer, so concurrent series would wait on each other or fail with busy errors
 	fn series_concurrency(&self, ctx: &JobContext) -> usize {
-		if ctx.conn().get_database_backend() == DatabaseBackend::Sqlite {
-			return 1;
-		}
-		ctx.apalis_state.config.scan_series_concurrency.max(1)
+		series_concurrency_for(
+			ctx.conn().get_database_backend(),
+			ctx.apalis_state.config.scan_series_concurrency,
+		)
 	}
 
 	/// Walks one series and runs the tasks the walk produces right away, instead of queueing
@@ -1267,4 +1267,23 @@ async fn handle_scan_complete(
 	}
 
 	Ok(())
+}
+
+fn series_concurrency_for(backend: DatabaseBackend, configured: usize) -> usize {
+	match backend {
+		DatabaseBackend::Postgres => configured.max(1),
+		_ => 1,
+	}
+}
+
+#[cfg(test)]
+mod series_concurrency_tests {
+	use super::*;
+
+	#[test]
+	fn only_postgres_scans_series_concurrently() {
+		assert_eq!(series_concurrency_for(DatabaseBackend::Postgres, 8), 8);
+		assert_eq!(series_concurrency_for(DatabaseBackend::Postgres, 0), 1);
+		assert_eq!(series_concurrency_for(DatabaseBackend::Sqlite, 8), 1);
+	}
 }

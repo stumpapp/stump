@@ -14,6 +14,14 @@ use crate::image::{
 
 pub struct WebpProcessor;
 
+/// `Encoder::encode` unwraps the result, so an image WebP cannot hold (e.g. a webtoon strip
+/// taller than 16383 px) panicked, and with `panic = "abort"` took the server down
+fn encode<'a>(encoder: &Encoder<'a>) -> Result<webp::WebPMemory, ImageProcessorError> {
+	encoder
+		.encode_simple(false, 100f32)
+		.map_err(|err| ImageProcessorError::WebpEncode(format!("{err:?}")))
+}
+
 impl ImageProcessor for WebpProcessor {
 	fn generate(
 		buffer: &[u8],
@@ -28,7 +36,7 @@ impl ImageProcessor for WebpProcessor {
 
 		let encoder = Encoder::from_image(&image)
 			.map_err(|err| ImageProcessorError::WebpEncode(err.to_string()))?;
-		let encoded_webp = encoder.encode(100f32);
+		let encoded_webp = encode(&encoder)?;
 
 		let mut result = encoded_webp.as_bytes().to_vec();
 		result.shrink_to_fit(); // free excess capacity
@@ -70,7 +78,7 @@ impl ImageProcessor for WebpProcessor {
 
 		let encoder = Encoder::from_image(&resized_image)
 			.map_err(|err| ImageProcessorError::WebpEncode(err.to_string()))?;
-		let encoded_webp = encoder.encode(100f32);
+		let encoded_webp = encode(&encoder)?;
 
 		Ok(encoded_webp.as_bytes().to_vec())
 	}

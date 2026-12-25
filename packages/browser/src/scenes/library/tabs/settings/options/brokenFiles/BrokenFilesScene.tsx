@@ -93,33 +93,33 @@ export default function BrokenFilesScene() {
 	const columns = useMemo(
 		() =>
 			[
-			columnHelper.accessor('path', {
-				cell: ({ getValue }) => <Text className="text-sm break-all">{getValue()}</Text>,
-				header: t(getKey('columns.path')),
-				size: 500,
-			}),
-			columnHelper.accessor('kind', {
-				cell: ({ getValue }) => <Badge size="sm">{t(getKey(`kinds.${getValue()}`))}</Badge>,
-				header: t(getKey('columns.kind')),
-			}),
-			columnHelper.accessor('detail', {
-				cell: ({ getValue }) => (
-					<Text size="sm" variant="muted" className="line-clamp-2 break-all">
-						{getValue()}
-					</Text>
-				),
-				header: t(getKey('columns.detail')),
-			}),
-			columnHelper.accessor('size', {
-				cell: ({ getValue }) => <Text size="sm">{formatBytes(getValue()) ?? '-'}</Text>,
-				header: t(getKey('columns.size')),
-			}),
-			columnHelper.accessor('lastSeen', {
-				cell: ({ getValue }) => (
-					<Text size="sm">{new Date(getValue() * 1000).toLocaleString()}</Text>
-				),
-				header: t(getKey('columns.lastSeen')),
-			}),
+				columnHelper.accessor('path', {
+					cell: ({ getValue }) => <Text className="text-sm break-all">{getValue()}</Text>,
+					header: t(getKey('columns.path')),
+					size: 500,
+				}),
+				columnHelper.accessor('kind', {
+					cell: ({ getValue }) => <Badge size="sm">{t(getKey(`kinds.${getValue()}`))}</Badge>,
+					header: t(getKey('columns.kind')),
+				}),
+				columnHelper.accessor('detail', {
+					cell: ({ getValue }) => (
+						<Text size="sm" variant="muted" className="line-clamp-2 break-all">
+							{getValue()}
+						</Text>
+					),
+					header: t(getKey('columns.detail')),
+				}),
+				columnHelper.accessor('size', {
+					cell: ({ getValue }) => <Text size="sm">{formatBytes(getValue()) ?? '-'}</Text>,
+					header: t(getKey('columns.size')),
+				}),
+				columnHelper.accessor('lastSeen', {
+					cell: ({ getValue }) => (
+						<Text size="sm">{new Date(getValue() * 1000).toLocaleString()}</Text>
+					),
+					header: t(getKey('columns.lastSeen')),
+				}),
 			] as ColumnDef<ScanFailure>[],
 		[t],
 	)

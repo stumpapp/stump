@@ -4357,6 +4357,7 @@ export type ScaledDimensionResizeInput = {
   size: Scalars['Int']['input'];
 };
 
+/** A file that could not be read during a scan */
 export type ScanFailure = {
   __typename?: 'ScanFailure';
   /** The error message, or for [`ScanFailureKind::NotAnArchive`] the actual content type */

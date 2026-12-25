@@ -34,6 +34,7 @@ use crate::{
 	},
 	metadata::provider::MetadataFetchJobParams,
 	scan::{
+		failures::{self, NewScanFailure},
 		options::{BookVisitOperation, ScanOptions},
 		series::SeriesScanTask,
 		utils::{
@@ -624,6 +625,8 @@ impl JobLifecycle for LibraryScanJob {
 
 		let library_path = self.path.clone();
 
+		failures::prune(ctx.conn(), &self.id).await;
+
 		let pending_models = self
 			.pending_dir_mtimes
 			.lock()
@@ -937,6 +940,7 @@ impl JobLifecycle for LibraryScanJob {
 				let WalkedSeries {
 					series_is_missing,
 					media_to_create,
+					unsupported_files,
 					media_to_visit,
 					recovered_media,
 					missing_media,
@@ -976,6 +980,16 @@ impl JobLifecycle for LibraryScanJob {
 				output.total_files += seen_files + ignored_files;
 				output.ignored_files += ignored_files;
 				output.skipped_files += skipped_files;
+
+				failures::record(
+					ctx.conn(),
+					&self.id,
+					unsupported_files
+						.into_iter()
+						.map(NewScanFailure::not_an_archive)
+						.collect(),
+				)
+				.await;
 
 				if series_is_missing {
 					ctx.report_progress(JobProgress::msg("Series not found on disk!"));

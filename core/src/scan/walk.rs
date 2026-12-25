@@ -333,6 +333,8 @@ pub struct WalkedSeries {
 	pub skipped_files: u64,
 	/// The paths for media that need to be created
 	pub media_to_create: Vec<PathBuf>,
+	/// New files with an archive extension whose content is not a supported archive
+	pub unsupported_files: Vec<PathBuf>,
 	/// A list of media IDs that were previously marked as missing but have been found on disk
 	pub recovered_media: Vec<String>,
 	/// The paths for media that need to be visited, i.e. the timestamp on disk has changed and
@@ -631,6 +633,7 @@ pub async fn walk_series(
 			CoreError::InternalError(format!("Series content check panicked: {e}"))
 		})?;
 	let ignored_files = ignored_files + unsupported.len() as u64;
+	let unsupported_files = unsupported;
 	let to_create = media_to_create.len();
 	tracing::trace!(to_create, "Found media to create");
 
@@ -661,6 +664,7 @@ pub async fn walk_series(
 		ignored_files,
 		skipped_files,
 		media_to_create,
+		unsupported_files,
 		recovered_media,
 		media_to_visit: book_visit_operations,
 		missing_media,

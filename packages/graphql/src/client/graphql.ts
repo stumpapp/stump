@@ -3618,6 +3618,8 @@ export type Query = {
   librariesStats: LibraryStats;
   libraryById?: Maybe<Library>;
   libraryMissingEntities: PaginatedMissingEntityResponse;
+  /** Files of a library which the scanner could not read, e.g. broken downloads */
+  libraryScanFailures: Array<ScanFailure>;
   listDirectory: PaginatedDirectoryListingResponse;
   /**
    * Get information about the Stump log file, located at STUMP_CONFIG_DIR/Stump.log, or
@@ -3845,6 +3847,11 @@ export type QueryLibraryByIdArgs = {
 export type QueryLibraryMissingEntitiesArgs = {
   libraryId: Scalars['ID']['input'];
   pagination?: Pagination;
+};
+
+
+export type QueryLibraryScanFailuresArgs = {
+  libraryId: Scalars['ID']['input'];
 };
 
 
@@ -4349,6 +4356,30 @@ export type ScaledDimensionResizeInput = {
   /** The size (in pixels) to set the specified dimension to. */
   size: Scalars['Int']['input'];
 };
+
+export type ScanFailure = {
+  __typename?: 'ScanFailure';
+  /** The error message, or for [`ScanFailureKind::NotAnArchive`] the actual content type */
+  detail?: Maybe<Scalars['String']['output']>;
+  /** Unix seconds of the first scan that failed on this file */
+  firstSeen: Scalars['Int']['output'];
+  kind: ScanFailureKind;
+  /** Unix seconds of the latest scan that failed on this file */
+  lastSeen: Scalars['Int']['output'];
+  libraryId: Scalars['String']['output'];
+  path: Scalars['String']['output'];
+  size?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Why a file could not be read */
+export enum ScanFailureKind {
+  /** The file is an archive, but a damaged one (e.g. a truncated download) */
+  InvalidArchive = 'INVALID_ARCHIVE',
+  /** The extension says archive, the content is something else (e.g. a single JPEG) */
+  NotAnArchive = 'NOT_AN_ARCHIVE',
+  /** Anything else, like a permission error or an empty archive */
+  Unreadable = 'UNREADABLE'
+}
 
 export type ScheduledJob = {
   __typename?: 'ScheduledJob';
@@ -7050,6 +7081,13 @@ export type InitFetchJobMutationVariables = Exact<{
 
 
 export type InitFetchJobMutation = { __typename?: 'Mutation', fetchLibraryMetadata: boolean };
+
+export type LibraryScanFailuresQueryVariables = Exact<{
+  libraryId: Scalars['ID']['input'];
+}>;
+
+
+export type LibraryScanFailuresQuery = { __typename?: 'Query', libraryScanFailures: Array<{ __typename?: 'ScanFailure', path: string, libraryId: string, kind: ScanFailureKind, detail?: string | null, size?: number | null, firstSeen: number, lastSeen: number }> };
 
 export type ScanHistorySectionClearHistoryMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -14735,6 +14773,19 @@ export const InitFetchJobDocument = new TypedDocumentString(`
   fetchLibraryMetadata(id: $id)
 }
     `) as unknown as TypedDocumentString<InitFetchJobMutation, InitFetchJobMutationVariables>;
+export const LibraryScanFailuresDocument = new TypedDocumentString(`
+    query LibraryScanFailures($libraryId: ID!) {
+  libraryScanFailures(libraryId: $libraryId) {
+    path
+    libraryId
+    kind
+    detail
+    size
+    firstSeen
+    lastSeen
+  }
+}
+    `) as unknown as TypedDocumentString<LibraryScanFailuresQuery, LibraryScanFailuresQueryVariables>;
 export const ScanHistorySectionClearHistoryDocument = new TypedDocumentString(`
     mutation ScanHistorySectionClearHistory($id: ID!) {
   clearScanHistory(id: $id)

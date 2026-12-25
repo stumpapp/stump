@@ -24,7 +24,8 @@ impl TagCache {
 			return Ok(Self::default());
 		}
 
-		let names: Vec<_> = all_tag_names.iter().cloned().collect();
+		let mut names: Vec<_> = all_tag_names.iter().cloned().collect();
+		names.sort_unstable();
 		let mut map = HashMap::with_capacity(names.len());
 
 		for chunk in names.chunks(SQLITE_BIND_LIMIT) {
@@ -37,7 +38,9 @@ impl TagCache {
 			}
 		}
 
-		let missing: Vec<tag::ActiveModel> = all_tag_names
+		// Sorted, so that concurrent scans insert overlapping tags in the same order and wait
+		// on each other instead of deadlocking
+		let missing: Vec<tag::ActiveModel> = names
 			.iter()
 			.filter(|n| !map.contains_key(*n))
 			.map(|n| tag::ActiveModel {

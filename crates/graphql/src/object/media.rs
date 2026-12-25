@@ -449,7 +449,14 @@ impl Media {
 fn reading_defaults_from_format(format: &str) -> Option<(ReadingMode, ReadingDirection)> {
 	let format = format.to_lowercase();
 	let has = |words: &[&str]| words.iter().any(|w| format.contains(w));
-	if has(&["webtoon", "web comic", "webcomic", "long strip", "longstrip", "vertical"]) {
+	if has(&[
+		"webtoon",
+		"web comic",
+		"webcomic",
+		"long strip",
+		"longstrip",
+		"vertical",
+	]) {
 		Some((ReadingMode::ContinuousVertical, ReadingDirection::Ltr))
 	} else if has(&["manga", "right to left", "right-to-left", "rtl"]) {
 		Some((ReadingMode::Paged, ReadingDirection::Rtl))
@@ -479,4 +486,3 @@ mod reading_defaults_tests {
 		assert_eq!(reading_defaults_from_format("TPB"), None);
 	}
 }
-

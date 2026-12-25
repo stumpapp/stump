@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use models::entity::tag;
-use sea_orm::{Iterable, Set, prelude::*, sea_query::OnConflict};
+use sea_orm::{Iterable, Set, prelude::*};
 
 use crate::{
 	database::{self, SQLITE_BIND_LIMIT},
@@ -56,12 +56,7 @@ impl TagCache {
 				// Series are scanned concurrently, so another task may insert the same tag
 				// between the lookup above and this insert
 				tag::Entity::insert_many(chunk.to_vec())
-					.on_conflict(
-						OnConflict::column(tag::Column::Name)
-							.do_nothing()
-							.to_owned(),
-					)
-					.do_nothing()
+					.on_conflict_do_nothing_on([tag::Column::Name])
 					.exec(conn)
 					.await
 					.map_err(CoreError::from)?;

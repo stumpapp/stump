@@ -1,5 +1,5 @@
 use std::{
-	collections::{HashMap, VecDeque},
+	collections::VecDeque,
 	path::{Path, PathBuf},
 	sync::Arc,
 };

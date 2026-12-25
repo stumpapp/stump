@@ -52,7 +52,10 @@ impl ScanFailureKind {
 		let error = error.to_lowercase();
 		if error.contains("not supported") {
 			Self::NotAnArchive
-		} else if error.contains("zip") || error.contains("rar") || error.contains("archive") {
+		} else if error.contains("zip")
+			|| error.contains("rar")
+			|| error.contains("archive")
+		{
 			Self::InvalidArchive
 		} else {
 			Self::Unreadable

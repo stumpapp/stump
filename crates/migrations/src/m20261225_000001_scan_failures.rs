@@ -12,13 +12,26 @@ impl MigrationTrait for Migration {
 				Table::create()
 					.table(ScanFailures::Table)
 					.if_not_exists()
-					.col(ColumnDef::new(ScanFailures::Path).text().not_null().primary_key())
+					.col(
+						ColumnDef::new(ScanFailures::Path)
+							.text()
+							.not_null()
+							.primary_key(),
+					)
 					.col(ColumnDef::new(ScanFailures::LibraryId).text().not_null())
 					.col(ColumnDef::new(ScanFailures::Kind).text().not_null())
 					.col(ColumnDef::new(ScanFailures::Detail).text())
 					.col(ColumnDef::new(ScanFailures::Size).big_integer())
-					.col(ColumnDef::new(ScanFailures::FirstSeen).big_integer().not_null())
-					.col(ColumnDef::new(ScanFailures::LastSeen).big_integer().not_null())
+					.col(
+						ColumnDef::new(ScanFailures::FirstSeen)
+							.big_integer()
+							.not_null(),
+					)
+					.col(
+						ColumnDef::new(ScanFailures::LastSeen)
+							.big_integer()
+							.not_null(),
+					)
 					.foreign_key(
 						ForeignKey::create()
 							.name("fk-scan_failures-library")
@@ -43,7 +56,12 @@ impl MigrationTrait for Migration {
 
 	async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
 		manager
-			.drop_table(Table::drop().table(ScanFailures::Table).if_exists().to_owned())
+			.drop_table(
+				Table::drop()
+					.table(ScanFailures::Table)
+					.if_exists()
+					.to_owned(),
+			)
 			.await
 	}
 }

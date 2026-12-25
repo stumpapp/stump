@@ -1906,43 +1906,6 @@ input MetadataRetryConfigInput {
 	statuses: [MetadataFetchStatus!]!
 }
 
-type ScanFailure {
-	path: String!
-	libraryId: String!
-	kind: ScanFailureKind!
-	"""
-	The error message, or for [`ScanFailureKind::NotAnArchive`] the actual content type
-	"""
-	detail: String
-	size: Int
-	"""
-	Unix seconds of the first scan that failed on this file
-	"""
-	firstSeen: Int!
-	"""
-	Unix seconds of the latest scan that failed on this file
-	"""
-	lastSeen: Int!
-}
-
-"""
-Why a file could not be read
-"""
-enum ScanFailureKind {
-	"""
-	The extension says archive, the content is something else (e.g. a single JPEG)
-	"""
-	NOT_AN_ARCHIVE
-	"""
-	The file is an archive, but a damaged one (e.g. a truncated download)
-	"""
-	INVALID_ARCHIVE
-	"""
-	Anything else, like a permission error or an empty archive
-	"""
-	UNREADABLE
-}
-
 type MissingEntity {
 	id: String!
 	name: String!
@@ -2698,9 +2661,7 @@ type Query {
 	librariesStats: LibraryStats!
 	numberOfLibraries: Int!
 	lastVisitedLibrary: Library
-	"""
-	Files of a library which the scanner could not read, e.g. broken downloads
-	"""
+	"Files of a library which the scanner could not read, e.g. broken downloads"
 	libraryScanFailures(libraryId: ID!): [ScanFailure!]!
 	libraryMissingEntities(libraryId: ID!, pagination: Pagination! = {offset: {page: 1, pageSize: 20, zeroBased: false}}): PaginatedMissingEntityResponse!
 	series(filter: SeriesFilterInput! = {name: null, path: null, libraryId: null, readingStatus: null, libraryType: null, isOneshot: null, metadata: null, library: null, _and: null, _not: null, _or: null}, orderBy: [SeriesOrderBy!]! = [{series: {field: NAME, direction: ASC}}], pagination: Pagination! = {offset: {page: 1, pageSize: 20, zeroBased: false}}): PaginatedSeriesResponse!
@@ -3119,6 +3080,30 @@ input ScaledDimensionResizeInput {
 	dimension: Dimension!
 	"The size (in pixels) to set the specified dimension to."
 	size: Int!
+}
+
+"A file that could not be read during a scan"
+type ScanFailure {
+	path: String!
+	libraryId: String!
+	kind: ScanFailureKind!
+	"The error message, or for [`ScanFailureKind::NotAnArchive`] the actual content type"
+	detail: String
+	size: Int
+	"Unix seconds of the first scan that failed on this file"
+	firstSeen: Int!
+	"Unix seconds of the latest scan that failed on this file"
+	lastSeen: Int!
+}
+
+"Why a file could not be read"
+enum ScanFailureKind {
+	"The extension says archive, the content is something else (e.g. a single JPEG)"
+	NOT_AN_ARCHIVE
+	"The file is an archive, but a damaged one (e.g. a truncated download)"
+	INVALID_ARCHIVE
+	"Anything else, like a permission error or an empty archive"
+	UNREADABLE
 }
 
 type ScheduledJob {

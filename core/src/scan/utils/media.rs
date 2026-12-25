@@ -318,7 +318,10 @@ async fn build_media(
 					},
 					Err((error, path)) => {
 						tracing::error!(error = ?error, ?path, "Failed to build book");
-						failed.push(NewScanFailure::from_error(path.clone(), &error.to_string()));
+						failed.push(NewScanFailure::from_error(
+							path.clone(),
+							&error.to_string(),
+						));
 						logs.push(
 							JobExecuteLog::error(format!(
 								"Failed to build book: {:?}",
@@ -842,7 +845,10 @@ pub(crate) async fn visit_and_update_media(
 						build_results.push_back(result);
 					},
 					Err((error, path)) => {
-						visit_failed.push(NewScanFailure::from_error(PathBuf::from(&path), &error.to_string()));
+						visit_failed.push(NewScanFailure::from_error(
+							PathBuf::from(&path),
+							&error.to_string(),
+						));
 						output.logs.push(
 							JobExecuteLog::error(format!(
 								"Failed to handle book: {:?}",
@@ -882,7 +888,10 @@ pub(crate) async fn visit_and_update_media(
 				build_results.push_back(result);
 			},
 			Err((error, path)) => {
-				visit_failed.push(NewScanFailure::from_error(PathBuf::from(&path), &error.to_string()));
+				visit_failed.push(NewScanFailure::from_error(
+					PathBuf::from(&path),
+					&error.to_string(),
+				));
 				output.logs.push(
 					JobExecuteLog::error(format!(
 						"Failed to handle book: {:?}",

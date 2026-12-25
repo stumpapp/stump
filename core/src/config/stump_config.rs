@@ -140,7 +140,7 @@ pub struct StumpConfig {
 	#[setting(default = 8)]
 	pub scan_series_concurrency: usize,
 
-	/// The maximum number of pooled database connections (default: 32)
+	/// The maximum number of pooled Postgres connections (default: 32)
 	#[setting(default = 32)]
 	pub max_db_connections: u32,
 

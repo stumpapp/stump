@@ -86,7 +86,6 @@ pub async fn connect(config: &StumpConfig) -> Result<DatabaseConnection, CoreErr
 			// .synchronous(SqliteSynchronous::Normal)
 			.busy_timeout(Duration::from_secs(config.db_timeout_secs));
 		let pool = SqlitePoolOptions::new()
-			.max_connections(config.max_db_connections.max(1))
 			.acquire_timeout(Duration::from_secs(config.db_timeout_secs))
 			.connect_with(options)
 			.await
@@ -130,43 +129,8 @@ pub async fn connect(config: &StumpConfig) -> Result<DatabaseConnection, CoreErr
 	}
 
 	Migrator::up(&connection, None).await?;
-	ensure_performance_indexes(&connection).await;
 
 	Ok(connection)
-}
-
-/// Indexes for columns the scanner and the API filter or join on, which the schema does not
-/// index yet. Neither Postgres nor SQLite index foreign keys on their own, so `media_tags` was
-/// scanned completely for every book, and `media.path` lookups read the whole media table.
-///
-/// They are created outside of the migration history on purpose: the database stays usable by an
-/// unpatched Stump, which would refuse to start on a migration it does not know.
-const PERFORMANCE_INDEXES: &[(&str, &str, &str)] = &[
-	("idx_media_path", "media", "path"),
-	("idx_media_tags_media_id", "media_tags", "media_id"),
-	("idx_media_tags_tag_id", "media_tags", "tag_id"),
-	("idx_series_tags_series_id", "series_tags", "series_id"),
-	("idx_series_tags_tag_id", "series_tags", "tag_id"),
-	("idx_library_tags_library_id", "library_tags", "library_id"),
-	("idx_library_configs_library_id", "library_configs", "library_id"),
-	("idx_favorite_media_media_id", "favorite_media", "media_id"),
-	("idx_bookmarks_media_id", "bookmarks", "media_id"),
-	("idx_media_annotations_media_id", "media_annotations", "media_id"),
-	("idx_reviews_media_id", "reviews", "media_id"),
-	("idx_journal_entries_media_id", "journal_entries", "media_id"),
-];
-
-async fn ensure_performance_indexes(conn: &DatabaseConnection) {
-	use sea_orm::ConnectionTrait;
-
-	for (name, table, column) in PERFORMANCE_INDEXES {
-		let sql = format!("CREATE INDEX IF NOT EXISTS {name} ON {table} ({column})");
-		let start = std::time::Instant::now();
-		match conn.execute_unprepared(&sql).await {
-			Ok(_) => tracing::debug!(name, elapsed = ?start.elapsed(), "Ensured index"),
-			Err(error) => tracing::warn!(?error, name, "Failed to create index"),
-		}
-	}
 }
 
 pub async fn connect_at(path: &str) -> Result<DatabaseConnection, CoreError> {

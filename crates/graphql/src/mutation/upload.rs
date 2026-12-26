@@ -1,5 +1,5 @@
 use std::{
-	io::{BufReader, Read, Seek},
+	io::Read,
 	path::{Path, PathBuf},
 };
 
@@ -20,6 +20,7 @@ use stump_core::{
 		remove_thumbnails,
 	},
 	job::StumpJob,
+	media::format::{validate_book_upload, validate_series_upload_entry},
 };
 use tokio::fs;
 use zip::{ZipArchive, read::ZipFile};
@@ -825,115 +826,23 @@ fn validate_series_upload_contents(
 /// allowed file types based on extension as well as magic byte inference. If either check
 /// fails then an error is returned.
 fn validate_zip_file(zip_file: &mut ZipFile) -> Result<()> {
-	/// Any file extension not in this list will trigger an error
-	const ALLOWED_EXTENSIONS: &[&str] = &[
-		"cbr", "cbz", "epub", "pdf", "xml", "json", "png", "jpg", "jpeg", "webp", "gif",
-		"heif", "jxl", "avif",
-	];
+	let enclosed_path = zip_file
+		.enclosed_name()
+		.ok_or("Series zip contained a malformed path")?;
+	let file_name = enclosed_path
+		.to_str()
+		.ok_or("Series zip contained a non-UTF8 path")?
+		.to_string();
 
-	/// Any inferred mime type not in this list will trigger an error
-	const ALLOWED_TYPES: &[&str] = &[
-		"application/zip",
-		"application/vnd.comicbook+zip",
-		"application/vnd.comicbook-rar",
-		"application/vnd.rar",
-		"application/epub+zip",
-		"application/pdf",
-		"application/xml",
-		"application/json",
-		"image/png",
-		"image/jpeg",
-		"image/webp",
-		"image/gif",
-		"image/heif",
-		"image/jxl",
-		"image/avif",
-	];
-
-	let Some(enclosed_path) = zip_file.enclosed_name() else {
-		return Err("Series zip contained a malformed path".into());
-	};
-
-	let extension = enclosed_path
-		.extension()
-		.and_then(|ext| ext.to_str())
-		.map(str::to_ascii_lowercase)
-		.ok_or("Expected zip contents {enclosed_path:?} to have an extension")?;
-
-	if !ALLOWED_EXTENSIONS.contains(&extension.as_str()) {
-		return Err(format!(
-			"Zip contents {enclosed_path:?} has a disallowed extension, permitted extensions are: {ALLOWED_EXTENSIONS:?}"
-		).into());
-	}
-
-	let mut magic_bytes = Vec::with_capacity(16);
-	(&mut *zip_file)
-		.take(16)
-		.read_to_end(&mut magic_bytes)
-		.map_err(|_| "Failed to read magic bytes from zip file.".to_string())?;
-
-	let inferred_type = infer::get(&magic_bytes)
-		.ok_or(format!(
-			"Unable to infer type for zip contents {enclosed_path:?}"
-		))?
-		.mime_type();
-
-	if !ALLOWED_TYPES.contains(&inferred_type) {
-		return Err(format!(
-			"Zip contents {enclosed_path:?} has a disallowed mime type: {inferred_type}, permitted types are: {ALLOWED_TYPES:?}"
-		).into());
-	}
-
-	Ok(())
+	validate_series_upload_entry(&file_name, zip_file)
+		.map_err(|e| Error::new(e.to_string()))
 }
 
 /// A helper function to validate the file used for a books upload, this function
 /// will return an error if the file is not the appropriate file type.
 fn validate_book_file(value: &mut UploadValue) -> Result<()> {
-	/// Any file extension not in this list will trigger an error
-	const ALLOWED_EXTENSIONS: &[&str] = &["cbr", "cbz", "epub", "pdf"];
-
-	/// Any inferred mime type not in this list will trigger an error
-	const ALLOWED_TYPES: &[&str] = &[
-		"application/zip",
-		"application/vnd.comicbook+zip",
-		"application/vnd.comicbook-rar",
-		"application/vnd.rar",
-		"application/epub+zip",
-		"application/pdf",
-	];
-
-	let file_name = value.filename.clone();
-	let extension = Path::new(&file_name)
-		.extension()
-		.and_then(|ext| ext.to_str())
-		.map(str::to_ascii_lowercase)
-		.ok_or_else(|| format!("Expected file {file_name} to have an extension."))?;
-
-	if !ALLOWED_EXTENSIONS.contains(&extension.as_str()) {
-		return Err(format!(
-			"File {file_name} has a disallowed extension, permitted extensions are: {ALLOWED_EXTENSIONS:?}"
-		).into());
-	}
-
-	let file = &mut value.content;
-	let magic_bytes = BufReader::new(&*file)
-		.bytes()
-		.take(16)
-		.collect::<Result<Vec<_>, _>>()?;
-	file.rewind()?;
-
-	let inferred_type = infer::get(&magic_bytes)
-		.ok_or_else(|| format!("Unable to infer type for file {file_name}"))?
-		.mime_type();
-
-	if !ALLOWED_TYPES.contains(&inferred_type) {
-		return Err(format!(
-			"File {file_name} has a disallowed mime type: {inferred_type}, permitted types are: {ALLOWED_TYPES:?}"
-		).into());
-	}
-
-	Ok(())
+	validate_book_upload(&value.filename, &mut value.content)
+		.map_err(|e| Error::new(e.to_string()))
 }
 
 /// A helper function to validate the file used for a series upload, this function

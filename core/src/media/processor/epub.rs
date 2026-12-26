@@ -14,13 +14,10 @@ const DEFAULT_EPUB_COVER_ID: &str = "cover";
 use epub::doc::EpubDoc;
 
 use crate::{
-	fs_utils::{
-		ContentType,
-		hash::{self, generate_koreader_hash},
-	},
+	fs_utils::{ContentType, hash},
 	media::processor::{
-		AnalyzedPage, GeneratedFileHashes, MediaProcessor, MediaProcessorOptions,
-		ProcessedMediaFile, error::MediaProcessorError,
+		MediaProcessorOptions, ProcessedMediaFile, error::MediaProcessorError,
+		generate_hashes_with,
 	},
 	metadata::ProcessedMediaMetadata,
 };
@@ -28,8 +25,11 @@ use crate::{
 /// A file processor for EPUB files
 pub struct EpubProcessor;
 
-impl MediaProcessor for EpubProcessor {
-	fn generate_stump_hash(&self, path: &Path) -> Result<String, MediaProcessorError> {
+impl EpubProcessor {
+	pub(crate) fn generate_stump_hash(
+		&self,
+		path: &Path,
+	) -> Result<String, MediaProcessorError> {
 		let mut epub_file = EpubDoc::new(path)?;
 
 		let mut sample_size = 0;
@@ -57,29 +57,7 @@ impl MediaProcessor for EpubProcessor {
 		Ok(hash::generate(path, sample_size)?)
 	}
 
-	fn generate_hashes(
-		&self,
-		path: &Path,
-		MediaProcessorOptions {
-			generate_file_hashes,
-			generate_koreader_hashes,
-			..
-		}: MediaProcessorOptions,
-	) -> Result<GeneratedFileHashes, MediaProcessorError> {
-		let stump_hash = generate_file_hashes
-			.then(|| self.generate_stump_hash(path))
-			.transpose()?;
-		let koreader_hash = generate_koreader_hashes
-			.then(|| generate_koreader_hash(path))
-			.transpose()?;
-
-		Ok(GeneratedFileHashes {
-			stump: stump_hash,
-			koreader: koreader_hash,
-		})
-	}
-
-	fn process_metadata(
+	pub(crate) fn process_metadata(
 		&self,
 		path: &Path,
 		organization_mode: OrganizationMode,
@@ -128,7 +106,7 @@ impl MediaProcessor for EpubProcessor {
 		Ok(Some(embedded_metadata))
 	}
 
-	fn process(
+	pub(crate) fn process(
 		&self,
 		path: &Path,
 		options: MediaProcessorOptions,
@@ -144,7 +122,8 @@ impl MediaProcessor for EpubProcessor {
 		let mut epub_file = EpubDoc::new(path)?;
 		let pages = compute_synthetic_page_count(&mut epub_file)?;
 
-		let hashes = self.generate_hashes(path, options)?;
+		let hashes =
+			generate_hashes_with(path, &options, |p| self.generate_stump_hash(p))?;
 
 		Ok(ProcessedMediaFile {
 			path: path.to_path_buf(),
@@ -153,75 +132,6 @@ impl MediaProcessor for EpubProcessor {
 			metadata,
 			pages,
 		})
-	}
-
-	fn get_page(
-		&self,
-		path: &Path,
-		page: i32,
-	) -> Result<(ContentType, Vec<u8>), MediaProcessorError> {
-		if page == 1 {
-			// Assume this is the cover page
-			get_cover(path)
-		} else {
-			get_chapter(path, page as usize)
-		}
-	}
-
-	fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
-		let mut epub_file = EpubDoc::new(path)?;
-		compute_synthetic_page_count(&mut epub_file)
-	}
-
-	fn get_page_content_types(
-		&self,
-		path: &Path,
-		pages: Vec<i32>,
-	) -> Result<HashMap<i32, ContentType>, MediaProcessorError> {
-		let mut epub_file = EpubDoc::new(path)?;
-
-		let mut content_types = HashMap::new();
-
-		for chapter in pages {
-			if chapter == 1 {
-				// Assume this is the cover page
-				let (content_type, _) = get_cover_internal(&mut epub_file)?;
-				content_types.insert(chapter, content_type);
-				continue;
-			}
-
-			if !epub_file.set_current_chapter(chapter as usize) {
-				tracing::error!(?path, chapter, "Failed to get chapter from epub file!");
-				return Err(MediaProcessorError::EpubRead(
-					"Failed to get chapter from epub file".to_string(),
-				));
-			}
-
-			let content_type = if let Some(mime) = epub_file.get_current_mime() {
-				mime.parse::<ContentType>().unwrap_or_default()
-			} else {
-				tracing::error!(
-					chapter_path = ?path,
-					"Failed to get explicit resource mime for chapter. Returning XHTML",
-				);
-
-				ContentType::XHTML
-			};
-
-			content_types.insert(chapter, content_type);
-		}
-
-		Ok(content_types)
-	}
-
-	fn analyze_page(
-		&self,
-		_path: &Path,
-		_page: i32,
-	) -> Result<AnalyzedPage, MediaProcessorError> {
-		Err(MediaProcessorError::UnsupportedFile(
-			"Epub page analysis is not supported".to_string(),
-		))
 	}
 }
 
@@ -389,6 +299,30 @@ fn get_cover_internal(
 pub fn get_cover(path: &Path) -> Result<(ContentType, Vec<u8>), MediaProcessorError> {
 	let mut epub_file = EpubDoc::new(path)?;
 	get_cover_internal(&mut epub_file)
+}
+
+/// Resolve the MIME content type of an EPUB's cover image without decompressing full cover bytes
+/// when explicit OPF cover metadata is present.
+pub fn get_cover_content_type(
+	path: &Path,
+) -> Result<Option<ContentType>, MediaProcessorError> {
+	let mut epub_file = EpubDoc::new(path)?;
+	let cover_id = epub_file
+		.get_cover_id()
+		.unwrap_or_else(|| DEFAULT_EPUB_COVER_ID.to_string());
+
+	if let Some(res) = epub_file.resources.get(&cover_id) {
+		let ct = res.mime.parse::<ContentType>().unwrap_or_default();
+		if ct.is_image() {
+			return Ok(Some(ct));
+		}
+	}
+
+	match get_cover_internal(&mut epub_file) {
+		Ok((content_type, _)) => Ok(Some(content_type)),
+		Err(MediaProcessorError::CoverNotFound) => Ok(None),
+		Err(err) => Err(err),
+	}
 }
 
 pub fn get_chapter(
@@ -1451,13 +1385,15 @@ mod tests {
 		}
 	}
 
-	#[test]
-	fn test_get_page_content_types() {
+	#[tokio::test]
+	async fn test_get_page_content_types() {
 		let path_str = get_test_epub_path();
 		let path = Path::new(&path_str);
-		let processor = EpubProcessor;
+		let config = crate::config::StumpConfig::debug();
 
-		let cover = processor.get_page_content_types(path, vec![1]);
+		let cover =
+			crate::media::processor::get_content_types_for_pages(path, vec![1], &config)
+				.await;
 		assert!(cover.is_ok());
 	}
 
@@ -1496,21 +1432,23 @@ mod tests {
 		assert!(matches!(cover, Err(MediaProcessorError::CoverNotFound)));
 	}
 
-	#[test]
-	fn test_get_first_page_without_cover_image() {
+	#[tokio::test]
+	async fn test_get_first_page_without_cover_image() {
 		let (_temp, path) = build_test_epub_without_cover();
-		let processor = EpubProcessor;
+		let config = crate::config::StumpConfig::debug();
 
-		let page = processor.get_page(&path, 1);
+		let page = crate::media::processor::get_page(&path, 1, &config).await;
 		assert!(matches!(page, Err(MediaProcessorError::CoverNotFound)));
 	}
 
-	#[test]
-	fn test_get_page_content_types_without_cover_image() {
+	#[tokio::test]
+	async fn test_get_page_content_types_without_cover_image() {
 		let (_temp, path) = build_test_epub_without_cover();
-		let processor = EpubProcessor;
+		let config = crate::config::StumpConfig::debug();
 
-		let content_types = processor.get_page_content_types(&path, vec![1]);
+		let content_types =
+			crate::media::processor::get_content_types_for_pages(&path, vec![1], &config)
+				.await;
 		assert!(matches!(
 			content_types,
 			Err(MediaProcessorError::CoverNotFound)

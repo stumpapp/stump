@@ -1,17 +1,22 @@
 //! A module for representing OPDS 2.0 publications, as defined by the OPDS 2.0 spec at
 //! https://drafts.opds.io/opds-2.0#51-opds-publication
 
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
 
 use derive_builder::Builder;
-use models::entity::{media_analysis, media_metadata};
+use models::{
+	entity::{media_analysis, media_metadata},
+	shared::format::ThumbnailCapability,
+};
 use sea_orm::{DatabaseConnection, EntityTrait, QueryFilter, prelude::*};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
 use crate::{
-	CoreResult, config::StumpConfig, fs_utils::ContentType,
-	media::processor::get_content_type_for_page,
+	CoreResult,
+	config::StumpConfig,
+	fs_utils::ContentType,
+	media::{format::capabilities_for_extension, processor::get_content_type_for_page},
 	opds::v2_0::metadata::OPDSEntryBelongsToEntityBuilder,
 };
 
@@ -270,32 +275,48 @@ impl OPDSPublication {
 		book: &OPDSPublicationEntity,
 		finalizer: &OPDSLinkFinalizer,
 	) -> CoreResult<Vec<OPDSImageLink>> {
-		let first_page_content_type =
-			get_content_type_for_page(&book.media.path, 1, &StumpConfig::debug()).await;
+		let thumbnail_content_type = if let Some(ref thumb_path) =
+			book.media.thumbnail_path
+		{
+			let ct = ContentType::from_path(Path::new(thumb_path));
+			Some(if ct.is_image() { ct } else { ContentType::JPEG })
+		} else if capabilities_for_extension(&book.media.extension).thumbnail
+			!= ThumbnailCapability::UploadOnly
+		{
+			match get_content_type_for_page(&book.media.path, 1, &StumpConfig::debug())
+				.await
+			{
+				Ok(ct) => Some(ct),
+				Err(error) => {
+					tracing::error!(
+						?error,
+						"Failed to get content type for book page, skipping image links"
+					);
+					None
+				},
+			}
+		} else {
+			None
+		};
 
-		match first_page_content_type {
-			Err(error) => {
-				tracing::error!(
-					?error,
-					"Failed to get content type for book page, skipping image links"
-				);
-				Ok(vec![])
-			},
-			Ok(content_type) => Ok(vec![
-				OPDSImageLinkBuilder::default()
-					.base_link(
-						OPDSBaseLinkBuilder::default()
-							.href(finalizer.format_link(format!(
-								"/opds/v2.0/books/{}/thumbnail",
-								book.media.id
-							)))
-							._type(OPDSLinkType::from(content_type))
-							.build()?
-							.with_auth(finalizer.format_link(AUTH_ROUTE)),
-					)
-					.build()?,
-			]),
-		}
+		let Some(content_type) = thumbnail_content_type else {
+			return Ok(vec![]);
+		};
+
+		Ok(vec![
+			OPDSImageLinkBuilder::default()
+				.base_link(
+					OPDSBaseLinkBuilder::default()
+						.href(finalizer.format_link(format!(
+							"/opds/v2.0/books/{}/thumbnail",
+							book.media.id
+						)))
+						._type(OPDSLinkType::from(content_type))
+						.build()?
+						.with_auth(finalizer.format_link(AUTH_ROUTE)),
+				)
+				.build()?,
+		])
 	}
 
 	fn links_for_book(

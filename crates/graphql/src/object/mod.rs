@@ -44,3 +44,23 @@ pub mod tag;
 pub mod user;
 pub mod user_login_activity;
 pub mod user_preferences;
+
+use models::entity::media as media_entity;
+use sea_orm::{
+	Condition, ExprTrait,
+	sea_query::{Expr, Func},
+};
+use stump_core::media::format::readium_extensions;
+
+/// Build a case-insensitive SQL condition matching media rows with Readium-capable extensions.
+pub(crate) fn readium_extension_condition() -> Condition {
+	let exts = readium_extensions();
+	if exts.is_empty() {
+		Condition::all().add(Expr::val(false))
+	} else {
+		Condition::all().add(
+			Expr::expr(Func::lower(Expr::col(media_entity::Column::Extension)))
+				.is_in(exts),
+		)
+	}
+}

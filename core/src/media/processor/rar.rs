@@ -13,19 +13,22 @@ use crate::{
 	fs_utils::{
 		ContentType, FileParts, PathUtils,
 		archive::create_zip_archive,
-		hash::{self, HASH_SAMPLE_COUNT, HASH_SAMPLE_SIZE, generate_koreader_hash},
+		hash::{self, HASH_SAMPLE_COUNT, HASH_SAMPLE_SIZE},
 	},
 	media::processor::{
-		AnalyzedPage, GeneratedFileHashes, MediaProcessor, MediaProcessorOptions,
-		ProcessedMediaFile, error::MediaProcessorError, zip::ZipProcessor,
+		AnalyzedPage, MediaProcessorOptions, ProcessedMediaFile,
+		error::MediaProcessorError, generate_hashes_with, zip::ZipProcessor,
 	},
 	metadata::{ProcessedMediaMetadata, utils::comic_info_metadata},
 };
 
 pub struct RarProcessor;
 
-impl MediaProcessor for RarProcessor {
-	fn generate_stump_hash(&self, path: &Path) -> Result<String, MediaProcessorError> {
+impl RarProcessor {
+	pub(crate) fn generate_stump_hash(
+		&self,
+		path: &Path,
+	) -> Result<String, MediaProcessorError> {
 		let file = File::open(path)?;
 
 		let mut sample_size = file.metadata()?.len();
@@ -44,31 +47,7 @@ impl MediaProcessor for RarProcessor {
 		Ok(hash::generate(path, sample_size)?)
 	}
 
-	fn generate_hashes(
-		&self,
-		path: &Path,
-		MediaProcessorOptions {
-			generate_file_hashes,
-			generate_koreader_hashes,
-			..
-		}: MediaProcessorOptions,
-	) -> Result<GeneratedFileHashes, MediaProcessorError> {
-		let stump_hash = generate_file_hashes
-			.then(|| self.generate_stump_hash(path))
-			.transpose()?;
-		// TODO(koreader): should confirm whether we care about generating for
-		// rar files, or just keep it for epubs
-		let koreader_hash = generate_koreader_hashes
-			.then(|| generate_koreader_hash(path))
-			.transpose()?;
-
-		Ok(GeneratedFileHashes {
-			stump: stump_hash,
-			koreader: koreader_hash,
-		})
-	}
-
-	fn process_metadata(
+	pub(crate) fn process_metadata(
 		&self,
 		path: &Path,
 		organization_mode: OrganizationMode,
@@ -100,12 +79,13 @@ impl MediaProcessor for RarProcessor {
 		Ok(None)
 	}
 
-	fn process(
+	pub(crate) fn process(
 		&self,
 		path: &Path,
 		options: MediaProcessorOptions,
 	) -> Result<ProcessedMediaFile, MediaProcessorError> {
-		let hashes = self.generate_hashes(path, options.clone())?;
+		let hashes =
+			generate_hashes_with(path, &options, |p| self.generate_stump_hash(p))?;
 
 		if options.convert_rar_to_zip {
 			let zip_path = convert_to_zip(path, options.clone())?;
@@ -160,7 +140,7 @@ impl MediaProcessor for RarProcessor {
 		})
 	}
 
-	fn get_page(
+	pub(crate) fn get_page(
 		&self,
 		path: &Path,
 		page: i32,
@@ -195,7 +175,7 @@ impl MediaProcessor for RarProcessor {
 		Err(MediaProcessorError::PageNotFound)
 	}
 
-	fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
+	pub(crate) fn get_page_count(&self, path: &Path) -> Result<i32, MediaProcessorError> {
 		let archive = list_archive(path)?;
 
 		let page_count = archive
@@ -207,7 +187,7 @@ impl MediaProcessor for RarProcessor {
 		Ok(page_count as i32)
 	}
 
-	fn get_page_content_types(
+	pub(crate) fn get_page_content_types(
 		&self,
 		path: &Path,
 		pages: Vec<i32>,
@@ -250,7 +230,7 @@ impl MediaProcessor for RarProcessor {
 		Ok(content_types)
 	}
 
-	fn analyze_page(
+	pub(crate) fn analyze_page(
 		&self,
 		path: &Path,
 		page: i32,

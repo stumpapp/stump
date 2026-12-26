@@ -1,19 +1,19 @@
-use std::{fs::File, io::BufReader, path::PathBuf};
+use std::path::Path;
 
-use epub::doc::{EpubDoc, NavPoint};
 use models::shared::readium::{
 	RWPMLink, RWPMLinkBuilder, RWPMMetadata, RWPMMetadataBuilder, RWPMPosition,
 	RWPMPositionBuilder, RWPMPositionLocationsBuilder, RWPMPositions,
 	RWPMPositionsBuilder, RWPManifest, RWPManifestBuilder,
 };
-use quick_xml::Reader;
-use quick_xml::events::Event;
 
 use super::error::ReadiumError;
+use crate::media::format::{
+	OpenPublication, PublicationSpineItem, PublicationTocEntry, open_publication,
+};
 
-/// A utility struct for generating Readium Web Publication Manifests
+/// A format-agnostic generator for Readium Web Publication Manifests and position lists.
 pub struct ReadiumManifestGenerator {
-	epub_path: String,
+	path: String,
 	base_url: String,
 }
 
@@ -24,37 +24,38 @@ struct SpineItemMetadata {
 	position_count: usize,
 }
 
-/// The size of each "page" for positions generation
+/// The size of each "page" for positions generation.
 /// See the following:
 /// - https://wiki.mobileread.com/wiki/Adobe_Digital_Editions#Page_numbers
 /// - https://github.com/readium/architecture/issues/123
 const PAGE_LENGTH: usize = 1024;
-
-/// EPUB 3 defines page progression as "ltr", "rtl" or "default"; only the
-/// first two specify a direction, so anything else normalizes to `None` and
-/// callers fall back to their own defaults.
-fn normalize_progression(value: &str) -> Option<String> {
-	let value = value.trim().to_lowercase();
-	matches!(value.as_str(), "ltr" | "rtl").then_some(value)
-}
+const MAX_POSITIONS: usize = 20_000;
 
 impl ReadiumManifestGenerator {
-	pub fn new(epub_path: impl Into<String>, base_url: impl Into<String>) -> Self {
+	pub fn new(path: impl Into<String>, base_url: impl Into<String>) -> Self {
 		Self {
-			epub_path: epub_path.into(),
+			path: path.into(),
 			base_url: base_url.into(),
 		}
 	}
 
+	/// Generate the Readium Web Publication Manifest by opening the file via the format registry.
 	pub fn generate_manifest(&self) -> Result<RWPManifest, ReadiumError> {
-		let mut epub = EpubDoc::new(&self.epub_path)
-			.map_err(|e| ReadiumError::EpubOpen(e.to_string()))?;
+		let mut publication = open_publication(Path::new(&self.path))?;
+		Self::generate_manifest_from(&self.base_url, publication.as_mut())
+	}
 
-		let metadata = self.extract_metadata(&mut epub)?;
-		let links = self.generate_links()?;
-		let reading_order = self.generate_reading_order(&mut epub)?;
-		let resources = self.generate_resources(&epub)?;
-		let toc = self.generate_toc(&epub)?;
+	/// Generate a Readium Web Publication Manifest from an already-opened [`OpenPublication`].
+	pub fn generate_manifest_from(
+		base_url: &str,
+		publication: &mut dyn OpenPublication,
+	) -> Result<RWPManifest, ReadiumError> {
+		let metadata = Self::build_metadata(publication)?;
+		let links = Self::generate_links(base_url)?;
+		let spine = publication.spine()?;
+		let reading_order = Self::generate_reading_order(base_url, &spine)?;
+		let resources = Self::generate_resources(base_url, publication)?;
+		let toc = Self::generate_toc(base_url, publication)?;
 
 		RWPManifestBuilder::default()
 			.metadata(metadata)
@@ -63,60 +64,51 @@ impl ReadiumManifestGenerator {
 			.resources(resources)
 			.toc(toc)
 			.build()
-			.map_err(|error| ReadiumError::EpubRead(error.to_string()))
+			.map_err(|error| ReadiumError::Builder(error.to_string()))
 	}
 
-	/// take the spine items and convert them into an itermediate representation
-	/// to support generating positions
-	fn generate_spine_metadata(
-		&self,
-		epub: &mut EpubDoc<BufReader<File>>,
-	) -> Result<Vec<SpineItemMetadata>, ReadiumError> {
-		let resource_metas = epub
-			.spine
-			.clone()
+	/// Generate the Readium positions list by opening the file via the format registry.
+	pub fn generate_positions(&self) -> Result<RWPMPositions, ReadiumError> {
+		let mut publication = open_publication(Path::new(&self.path))?;
+		Self::generate_positions_from(&self.base_url, publication.as_mut())
+	}
+
+	/// Generate a Readium positions list from an already-opened [`OpenPublication`].
+	pub fn generate_positions_from(
+		base_url: &str,
+		publication: &mut dyn OpenPublication,
+	) -> Result<RWPMPositions, ReadiumError> {
+		let spine = publication.spine()?;
+		let linear_items: Vec<(PublicationSpineItem, Option<usize>)> = spine
 			.into_iter()
-			.filter(|item| item.linear)
-			.filter_map(|item| {
-				let resource = epub.resources.get(&item.idref)?;
-				let package_path = resource.path.to_string_lossy().to_string();
-				let media_type = resource.mime.clone();
+			.filter(|item| item.linear && item.package_path.is_some())
+			.map(|item| {
+				let weight = publication.position_weight(item.spine_index);
+				(item, weight)
+			})
+			.collect();
 
-				let title = epub
-					.toc
-					.iter()
-					.find(|nav| {
-						let content = nav.content.to_string_lossy();
-						content.contains(package_path.as_str())
-							|| content.contains(&item.idref)
-					})
-					.map(|nav| nav.label.clone());
+		let total_weight: usize = linear_items
+			.iter()
+			.map(|(_, weight)| weight.unwrap_or(PAGE_LENGTH))
+			.sum();
+		let effective_page_length = PAGE_LENGTH.max(total_weight.div_ceil(MAX_POSITIONS));
 
-				let compressed_size = epub
-					.get_resource_compressed_size(&item.idref)
-					.unwrap_or(PAGE_LENGTH as u64) as usize;
-				let position_count =
-					(compressed_size as f64 / PAGE_LENGTH as f64).ceil() as usize;
-				let position_count = position_count.max(1);
-
+		let spine_items: Vec<SpineItemMetadata> = linear_items
+			.into_iter()
+			.filter_map(|(item, position_weight)| {
+				let package_path = item.package_path?;
+				let weight = position_weight.unwrap_or(effective_page_length);
+				let position_count = weight.div_ceil(effective_page_length).max(1);
 				Some(SpineItemMetadata {
 					package_path,
-					media_type,
-					title,
+					media_type: item.media_type,
+					title: item.title,
 					position_count,
 				})
 			})
 			.collect();
 
-		Ok(resource_metas)
-	}
-
-	/// Generate a positions list for the EPUB
-	pub fn generate_positions(&self) -> Result<RWPMPositions, ReadiumError> {
-		let mut epub = EpubDoc::new(&self.epub_path)
-			.map_err(|e| ReadiumError::EpubOpen(e.to_string()))?;
-
-		let spine_items = self.generate_spine_metadata(&mut epub)?;
 		let total_positions: usize = spine_items.iter().map(|r| r.position_count).sum();
 		if total_positions == 0 {
 			return Ok(RWPMPositions::default());
@@ -126,7 +118,7 @@ impl ReadiumManifestGenerator {
 		let mut book_position: usize = 1; // 1-based, book-wide
 
 		for meta in spine_items {
-			let href = self.resource_url(&meta.package_path);
+			let href = rwpm_resource_url(base_url, &meta.package_path);
 			for i in 0..meta.position_count {
 				let progression = i as f64 / meta.position_count as f64;
 				let total_progression =
@@ -166,220 +158,148 @@ impl ReadiumManifestGenerator {
 			.map_err(|e| ReadiumError::Builder(e.to_string()))
 	}
 
-	fn extract_metadata(
-		&self,
-		epub: &mut EpubDoc<BufReader<File>>,
+	fn build_metadata(
+		publication: &mut dyn OpenPublication,
 	) -> Result<RWPMMetadata, ReadiumError> {
-		// Readium's web reader only enables its CJK vertical layout pipeline when the
-		// manifest reports "rtl" alongside a CJK primary language. The progression
-		// lives on <spine page-progression-direction>, which epub-rs does not surface.
-		// Fall back to a legacy <meta name="direction"> entry when the spine does
-		// not declare one.
-		let reading_progression = self
-			.spine_reading_progression(epub)
-			.or_else(|| {
-				epub.metadata
-					.iter()
-					.find(|m| m.property == "direction")
-					.and_then(|m| normalize_progression(&m.value))
-			})
-			.unwrap_or_else(|| "ltr".to_string());
+		let fallback_title = publication.fallback_title();
+		let meta = publication.metadata()?;
 
-		let get_first = |key: &str| -> Option<String> {
-			epub.metadata
-				.iter()
-				.find(|m| m.property == key)
-				.map(|m| m.value.clone())
-		};
-
-		let get_all = |key: &str| -> Vec<String> {
-			epub.metadata
-				.iter()
-				.filter(|m| m.property == key)
-				.map(|m| m.value.clone())
-				.collect()
-		};
-
-		let title = get_first("title").unwrap_or_else(|| {
-			PathBuf::from(&self.epub_path)
-				.file_stem()
-				.map(|s| s.to_string_lossy().to_string())
-				.unwrap_or_else(|| "Untitled".to_string())
-		});
-
+		let title = meta.title.unwrap_or(fallback_title);
 		let mut builder = RWPMMetadataBuilder::default();
 		builder
 			.title(title)
-			.author(get_all("creator"))
-			.number_of_pages(epub.get_num_chapters() as u32)
-			.reading_progression(reading_progression);
-		if let Some(identifier) = get_first("identifier") {
+			.author(meta.authors)
+			.reading_progression(meta.reading_progression);
+		if let Some(number_of_pages) = meta.number_of_pages {
+			builder.number_of_pages(number_of_pages);
+		}
+		if let Some(identifier) = meta.identifier {
 			builder.identifier(identifier);
 		}
-		if let Some(publisher) = get_first("publisher") {
+		if let Some(publisher) = meta.publisher {
 			builder.publisher(publisher);
 		}
-		if let Some(language) = get_first("language") {
+		if let Some(language) = meta.language {
 			builder.language(language);
 		}
-		if let Some(published) = get_first("date") {
+		if let Some(published) = meta.published {
 			builder.published(published);
 		}
-		if let Some(description) = get_first("description") {
+		if let Some(modified) = meta.modified {
+			builder.modified(modified);
+		}
+		if let Some(description) = meta.description {
 			builder.description(description);
 		}
 		builder
 			.build()
-			.map_err(|error| ReadiumError::EpubRead(error.to_string()))
+			.map_err(|error| ReadiumError::Builder(error.to_string()))
 	}
 
-	/// Read `page-progression-direction` from the OPF `<spine>` element. EPUB 3
-	/// defines it as "ltr", "rtl" or "default", where only the first two carry
-	/// meaning ("default" leaves progression unspecified). epub-rs parses only
-	/// the spine's `toc` attribute, so the OPF is read directly from the
-	/// archive. Match on local name so prefixed variants like `<opf:spine>`
-	/// are handled the same.
-	fn spine_reading_progression(
-		&self,
-		epub: &mut EpubDoc<BufReader<File>>,
-	) -> Option<String> {
-		let root_file = epub.root_file.clone();
-		let opf = epub.get_resource_str_by_path(root_file)?;
-		let mut reader = Reader::from_str(&opf);
-		reader.config_mut().trim_text(true);
-		let mut buf = Vec::new();
-		loop {
-			match reader.read_event_into(&mut buf) {
-				Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
-					if e.local_name().as_ref() == b"spine" {
-						return e
-							.attributes()
-							.flatten()
-							.find(|attr| {
-								attr.key.as_ref() == b"page-progression-direction"
-							})
-							.and_then(|attr| attr.unescape_value().ok())
-							.and_then(|value| normalize_progression(&value));
-					}
-				},
-				Ok(Event::Eof) => return None,
-				Err(_) => return None,
-				_ => {},
-			}
-			buf.clear();
-		}
-	}
-
-	fn generate_links(&self) -> Result<Vec<RWPMLink>, ReadiumError> {
+	fn generate_links(base_url: &str) -> Result<Vec<RWPMLink>, ReadiumError> {
 		[
 			RWPMLinkBuilder::default()
-				.href(format!("{}/manifest.json", self.base_url))
+				.href(format!("{base_url}/manifest.json"))
 				.media_type("application/webpub+json")
 				.rel(vec!["self".to_string()])
 				.build()
-				.map_err(|error| ReadiumError::EpubRead(error.to_string())),
+				.map_err(|error| ReadiumError::Builder(error.to_string())),
 			// Required by @readium/shared Publication.positionsFromManifest() —
 			// media type is how the client discovers the list (not rel alone).
 			RWPMLinkBuilder::default()
-				.href(format!("{}/positions.json", self.base_url))
+				.href(format!("{base_url}/positions.json"))
 				.media_type("application/vnd.readium.position-list+json")
 				.build()
-				.map_err(|error| ReadiumError::EpubRead(error.to_string())),
+				.map_err(|error| ReadiumError::Builder(error.to_string())),
 		]
 		.into_iter()
 		.collect()
 	}
 
 	fn generate_reading_order(
-		&self,
-		epub: &mut EpubDoc<BufReader<File>>,
+		base_url: &str,
+		spine: &[PublicationSpineItem],
 	) -> Result<Vec<RWPMLink>, ReadiumError> {
-		let mut reading_order = Vec::new();
+		let mut reading_order = Vec::with_capacity(spine.len());
 
-		for (i, spine_item) in epub.spine.clone().iter().enumerate() {
-			let resource = epub.resources.get(&spine_item.idref);
-
-			if let Some(resource) = resource {
-				let href = resource.path.to_string_lossy().to_string();
-				let media_type = Some(resource.mime.clone());
-
-				let title = epub
-					.toc
-					.iter()
-					.find(|nav| nav.content.to_string_lossy().contains(&href))
-					.map(|nav| nav.label.clone());
-
-				let mut builder = RWPMLinkBuilder::default();
-				builder.href(self.resource_url(&href));
-				if let Some(media_type) = media_type {
-					builder.media_type(media_type);
-				}
-				if let Some(title) = title {
-					builder.title(title);
-				}
-
-				reading_order.push(
-					builder
-						.build()
-						.map_err(|error| ReadiumError::EpubRead(error.to_string()))?,
-				);
-			} else {
+		for item in spine {
+			let Some(ref package_path) = item.package_path else {
 				tracing::warn!(
-					spine_idref = %spine_item.idref,
-					index = i,
+					spine_idref = %item.idref,
+					index = item.spine_index,
 					"Spine item not found in resources"
 				);
+				continue;
+			};
+
+			let mut builder = RWPMLinkBuilder::default();
+			builder
+				.href(rwpm_resource_url(base_url, package_path))
+				.media_type(item.media_type.clone());
+			if let Some(ref title) = item.title {
+				builder.title(title.clone());
 			}
+
+			reading_order.push(
+				builder
+					.build()
+					.map_err(|error| ReadiumError::Builder(error.to_string()))?,
+			);
 		}
 
 		Ok(reading_order)
 	}
 
 	fn generate_resources(
-		&self,
-		epub: &EpubDoc<BufReader<File>>,
+		base_url: &str,
+		publication: &mut dyn OpenPublication,
 	) -> Result<Vec<RWPMLink>, ReadiumError> {
-		let spine_idrefs: std::collections::HashSet<_> =
-			epub.spine.iter().map(|item| item.idref.as_str()).collect();
-
-		epub.resources
-			.iter()
-			.filter(|(id, _)| !spine_idrefs.contains(id.as_str()))
-			.map(|(_, resource)| {
-				let href = resource.path.to_string_lossy().to_string();
+		publication
+			.resources()?
+			.into_iter()
+			.filter(|resource| !resource.is_spine_item)
+			.map(|resource| {
 				RWPMLinkBuilder::default()
-					.href(self.resource_url(&href))
-					.media_type(resource.mime.clone())
+					.href(rwpm_resource_url(base_url, &resource.package_path))
+					.media_type(resource.media_type)
 					.build()
-					.map_err(|error| ReadiumError::EpubRead(error.to_string()))
+					.map_err(|error| ReadiumError::Builder(error.to_string()))
 			})
 			.collect()
 	}
 
 	fn generate_toc(
-		&self,
-		epub: &EpubDoc<BufReader<File>>,
+		base_url: &str,
+		publication: &mut dyn OpenPublication,
 	) -> Result<Vec<RWPMLink>, ReadiumError> {
-		epub.toc
+		publication
+			.toc()?
 			.iter()
-			.map(|nav| self.nav_point_to_link(nav))
+			.map(|entry| Self::toc_entry_to_link(base_url, entry))
 			.collect()
 	}
 
-	fn nav_point_to_link(&self, nav: &NavPoint) -> Result<RWPMLink, ReadiumError> {
-		let href = nav.content.to_string_lossy().to_string();
-		let children = nav
+	fn toc_entry_to_link(
+		base_url: &str,
+		entry: &PublicationTocEntry,
+	) -> Result<RWPMLink, ReadiumError> {
+		let children = entry
 			.children
 			.iter()
-			.map(|child| self.nav_point_to_link(child))
+			.map(|child| Self::toc_entry_to_link(base_url, child))
 			.collect::<Result<Vec<_>, _>>()?;
 		RWPMLinkBuilder::default()
-			.href(self.resource_url(&href))
-			.media_type("application/xhtml+xml")
-			.title(&nav.label)
+			.href(rwpm_resource_url(base_url, &entry.href))
+			.media_type(
+				entry
+					.media_type
+					.clone()
+					.unwrap_or_else(|| "application/xhtml+xml".to_string()),
+			)
+			.title(&entry.label)
 			.children(children)
 			.build()
-			.map_err(|error| ReadiumError::EpubRead(error.to_string()))
+			.map_err(|error| ReadiumError::Builder(error.to_string()))
 	}
 
 	/// Build an absolute RWPM resource URL for a package-relative path.
@@ -392,9 +312,8 @@ impl ReadiumManifestGenerator {
 	pub fn enumerate_spine_for_positions(
 		&self,
 	) -> Result<Vec<SpinePositionMeta>, ReadiumError> {
-		let mut epub = EpubDoc::new(&self.epub_path)
-			.map_err(|e| ReadiumError::EpubOpen(e.to_string()))?;
-		enumerate_spine_for_positions_at(&mut epub)
+		let mut publication = open_publication(Path::new(&self.path))?;
+		enumerate_spine_for_publication(publication.as_mut())
 	}
 }
 
@@ -432,18 +351,10 @@ pub struct SpinePositionMeta {
 	pub total_progression: f64,
 }
 
-/// Enumerate spine metadata from an already-open `EpubDoc`.
-pub fn enumerate_spine_for_positions_at(
-	epub: &mut EpubDoc<BufReader<File>>,
+/// Enumerate spine metadata from any open [`OpenPublication`].
+pub fn enumerate_spine_for_publication(
+	publication: &mut dyn OpenPublication,
 ) -> Result<Vec<SpinePositionMeta>, ReadiumError> {
-	enumerate_spine_position_meta(epub)
-}
-
-fn enumerate_spine_position_meta(
-	epub: &mut EpubDoc<BufReader<File>>,
-) -> Result<Vec<SpinePositionMeta>, ReadiumError> {
-	let num_pages = epub.get_num_chapters();
-
 	struct RawItem {
 		spine_index: usize,
 		package_path: String,
@@ -452,56 +363,32 @@ fn enumerate_spine_position_meta(
 		size: usize,
 	}
 
-	let items: Vec<RawItem> = (0..num_pages)
-		.filter_map(|i| {
-			epub.set_current_chapter(i);
+	let spine = publication.spine()?;
+	let mut items = Vec::with_capacity(spine.len());
 
-			let spine_item = epub.spine.get(i)?;
-			let resource = epub.resources.get(&spine_item.idref).or_else(|| {
-				tracing::warn!(
-					page = i,
-					spine_idref = %spine_item.idref,
-					"Spine item not found in resources! Skipping for positions."
-				);
-				None
-			})?;
+	for item in spine {
+		let Some(package_path) = item.package_path else {
+			tracing::warn!(
+				page = item.spine_index,
+				spine_idref = %item.idref,
+				"Spine item not found in resources! Skipping for positions."
+			);
+			continue;
+		};
 
-			let package_path = resource.path.to_string_lossy().to_string();
-			let media_type = epub
-				.get_current_mime()
-				.unwrap_or_else(|| "application/xhtml+xml".to_string());
+		let size = publication
+			.search_weight(item.spine_index)
+			.or_else(|| publication.position_weight(item.spine_index))
+			.unwrap_or(1000);
 
-			let title = epub
-				.toc
-				.iter()
-				.find(|nav| {
-					nav.content
-						.to_string_lossy()
-						.contains(package_path.as_str())
-						|| nav.content.to_string_lossy().contains(&spine_item.idref)
-				})
-				.map(|nav| nav.label.clone());
-
-			let size = match epub.get_current() {
-				Some((content, _)) => content.len(),
-				None => {
-					tracing::warn!(
-						page = i,
-						"Failed to read content for page, defaulting size"
-					);
-					1000
-				},
-			};
-
-			Some(RawItem {
-				spine_index: i,
-				package_path,
-				media_type,
-				title,
-				size,
-			})
-		})
-		.collect();
+		items.push(RawItem {
+			spine_index: item.spine_index,
+			package_path,
+			media_type: item.media_type,
+			title: item.title,
+			size,
+		});
+	}
 
 	let total_size: usize = items.iter().map(|p| p.size).sum::<usize>().max(1);
 	let mut cumulative_size: usize = 0;
@@ -530,7 +417,7 @@ mod tests {
 	use super::*;
 	use ::tests::fixtures::get_test_epub_path;
 	use models::shared::readium::RWPM_CONTEXT;
-	use std::io::Write;
+	use std::{fs::File, io::Write};
 
 	#[derive(Default)]
 	struct TestEpubOptions<'a> {
@@ -540,11 +427,6 @@ mod tests {
 		prefixed_spine: bool,
 		/// Emit a legacy `<meta name="direction" content="...">` entry.
 		legacy_direction_meta: Option<&'a str>,
-		/// Additional `(path, contents)` pairs to write under `OEBPS/`,
-		/// unreferenced by the OPF manifest. Used to exercise
-		/// `spine_reading_progression` against resources other than the
-		/// package document itself.
-		extra_resources: Vec<(&'a str, &'a [u8])>,
 	}
 
 	/// Build a minimal EPUB 3 with a single chapter and the given
@@ -609,25 +491,7 @@ mod tests {
 		)
 		.expect("chapter bytes");
 
-		for (name, contents) in &options.extra_resources {
-			zip.start_file(format!("OEBPS/{name}"), zip_options)
-				.expect("extra resource");
-			zip.write_all(contents).expect("extra resource bytes");
-		}
-
 		zip.finish().expect("finish zip");
-	}
-
-	/// Build a minimal EPUB via [`write_test_epub`] and open it as an
-	/// [`EpubDoc`], keeping the backing temp directory alive alongside it.
-	fn build_test_epub_doc(
-		options: TestEpubOptions<'_>,
-	) -> (tempfile::TempDir, EpubDoc<BufReader<File>>) {
-		let temp = tempfile::tempdir().expect("tempdir");
-		let path = temp.path().join("book.epub");
-		write_test_epub(&path, options);
-		let epub = EpubDoc::new(&path).expect("open epub");
-		(temp, epub)
 	}
 
 	fn assert_progression(options: TestEpubOptions<'_>, expected: &str) {
@@ -741,40 +605,6 @@ mod tests {
 			Some("ltr"),
 			"fixture spine has no page-progression-direction, manifest should stay ltr"
 		);
-	}
-
-	#[test]
-	fn test_spine_reading_progression_returns_none_when_scanned_document_has_no_spine() {
-		let (_temp, mut epub) = build_test_epub_doc(TestEpubOptions {
-			progression: Some("rtl"),
-			..TestEpubOptions::default()
-		});
-		// Point the scan at a well-formed document with no <spine> element so
-		// the reader runs to Event::Eof without ever matching.
-		epub.root_file = PathBuf::from("OEBPS/ch1.xhtml");
-
-		let generator = ReadiumManifestGenerator::new(
-			"unused",
-			"https://example.com/api/v2/epub/book-1",
-		);
-		assert_eq!(generator.spine_reading_progression(&mut epub), None);
-	}
-
-	#[test]
-	fn test_spine_reading_progression_returns_none_on_malformed_xml() {
-		let (_temp, mut epub) = build_test_epub_doc(TestEpubOptions {
-			progression: Some("rtl"),
-			extra_resources: vec![("malformed.xhtml", b"<root><a></root>" as &[u8])],
-			..TestEpubOptions::default()
-		});
-		// A mismatched end tag makes quick_xml return an error mid-scan.
-		epub.root_file = PathBuf::from("OEBPS/malformed.xhtml");
-
-		let generator = ReadiumManifestGenerator::new(
-			"unused",
-			"https://example.com/api/v2/epub/book-1",
-		);
-		assert_eq!(generator.spine_reading_progression(&mut epub), None);
 	}
 
 	#[test]

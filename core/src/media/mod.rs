@@ -4,6 +4,7 @@
 //! insertable entity for the database
 
 pub mod analysis;
+pub mod format;
 pub(crate) mod prepare;
 pub mod processor;
 pub mod series;

@@ -90,11 +90,20 @@ export default defineConfig({
 			},
 			workbox: {
 				inlineWorkboxRuntime: true,
-				navigateFallbackDenylist: [
-					/\/api(?:\/|$)/,
-					/\/opds(?:\/|$)/,
-					/\/kobo(?:\/|$)/,
-					/\/koreader(?:\/|$)/,
+				// Navigations go to the network and fall back to the precached app shell only when the
+				// network fails. Serving the shell from cache first would keep reloads from ever reaching
+				// an auth proxy in front of Stump, so an expired proxy session could not be renewed
+				navigateFallback: null,
+				// otherwise the precache route answers `/` with the cached index.html before ours runs
+				directoryIndex: null,
+				runtimeCaching: [
+					{
+						urlPattern: ({ request, url }) =>
+							request.mode === 'navigate' &&
+							!/\/(?:api|opds|kobo|koreader)(?:\/|$)/.test(url.pathname),
+						handler: 'NetworkOnly',
+						options: { precacheFallback: { fallbackURL: 'index.html' } },
+					},
 				],
 				maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // 6MB
 			},

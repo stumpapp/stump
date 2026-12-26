@@ -29,6 +29,8 @@ impl ActiveModelBehavior for ActiveModel {}
 #[serde(rename_all = "camelCase")]
 pub struct LibraryScanConfig {
 	/// The library IDs to scan. An empty vec is treated as "all libraries"
+	#[serde(alias = "library_ids")]
+	// ^ the alias can be removed long-term but short-term should catch data stored incorrectly
 	pub library_ids: Vec<String>,
 }
 

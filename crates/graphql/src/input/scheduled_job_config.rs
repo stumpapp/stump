@@ -11,6 +11,7 @@ pub enum ScheduledJobConfigInput {
 }
 
 #[derive(InputObject, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LibraryScanConfigInput {
 	/// Library IDs to scan. An empty list means "all libraries"
 	pub library_ids: Vec<String>,

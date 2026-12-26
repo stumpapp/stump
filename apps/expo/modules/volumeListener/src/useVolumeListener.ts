@@ -4,16 +4,17 @@ import VolumeListenerModule from './VolumeListenerModule'
 
 type Options = {
 	/**
-	 * Whether the listener is active
+	 * Whether the listener is active. Off unless explicitly true: on iOS listening moves the system
+	 * volume, so a missing setting must not turn it on
 	 *
-	 * @default true
+	 * @default false
 	 */
 	enabled?: boolean
 	onVolumeUp?: () => void
 	onVolumeDown?: () => void
 }
 
-export function useVolumeListener({ enabled = true, onVolumeUp, onVolumeDown }: Options = {}) {
+export function useVolumeListener({ enabled = false, onVolumeUp, onVolumeDown }: Options = {}) {
 	// put in refs to avoid having churn in the effect, i could smack an eslint disable to omit them
 	// from the dep array but want to try leaning more into compiler opts
 	const onVolumeUpRef = useRef(onVolumeUp)

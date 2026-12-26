@@ -174,6 +174,16 @@ export const useReaderStore = create<ReaderStore>()(
 					Object.entries(state).filter(([key]) => !['isReading', 'showControls'].includes(key)),
 				),
 			version: 1,
+			// the default merge is shallow, so a globalSettings persisted before a setting existed would
+			// leave that setting undefined instead of taking its default
+			merge: (persisted, current) => {
+				const state = (persisted ?? {}) as Partial<ReaderStore>
+				return {
+					...current,
+					...state,
+					globalSettings: { ...DEFAULT_BOOK_PREFERENCES, ...state.globalSettings },
+				}
+			},
 		},
 	),
 )

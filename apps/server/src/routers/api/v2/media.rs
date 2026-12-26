@@ -1,6 +1,6 @@
 use axum::{
 	Extension, Router,
-	extract::{Path, State},
+	extract::{Path, Query, State},
 	http::HeaderMap,
 	middleware,
 	response::IntoResponse,
@@ -12,6 +12,7 @@ use models::{
 	shared::image_processor_options::SupportedImageFormat,
 };
 use sea_orm::{QuerySelect, prelude::*};
+use serde::Deserialize;
 use stump_core::{
 	Ctx,
 	config::StumpConfig,
@@ -123,10 +124,18 @@ pub(crate) async fn get_media_thumbnail_handler(
 	get_media_thumbnail_by_id(&ctx, &req.user(), id).await
 }
 
+/// Query options for requesting a specific render quality for a page.
+#[derive(Debug, Deserialize)]
+pub(crate) struct PageUrlQuery {
+	/// A multiplier applied to the server's configured render quality.
+	pub scale: Option<f64>,
+}
+
 async fn get_media_page(
 	Path((id, page)): Path<(String, u32)>,
 	State(ctx): State<AppState>,
 	Extension(req): Extension<AuthContext>,
+	Query(query): Query<PageUrlQuery>,
 ) -> APIResult<ImageResponse> {
 	let book = media::Entity::find_for_user(&req.user())
 		.filter(media::Column::Id.eq(id.clone()))
@@ -135,7 +144,12 @@ async fn get_media_page(
 		.await?
 		.ok_or(APIError::NotFound("Book not found".to_string()))?;
 
-	let content = get_page(&book.path, page.try_into()?, ctx.config.as_ref()).await?;
+	let config = ctx
+		.config
+		.as_ref()
+		.clone()
+		.with_pdf_render_scale(query.scale);
+	let content = get_page(&book.path, page.try_into()?, &config).await?;
 
 	Ok(ImageResponse::from(content))
 }

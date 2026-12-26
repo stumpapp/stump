@@ -12,16 +12,20 @@ The reader supports themes, reading direction, search, bookmarks, and annotation
 
 ## Image-based Reader
 
-A reader for reading image based books. These are valid archive files, such as `.cbz`/`zip` and `.cbr`/`rar` files.
+A reader for reading image based books. These are valid archive files, such as `.cbz`/`zip` and `.cbr`/`rar` files. PDF files are also rendered using this reader by default.
 
 ### Page-based Reader
 
 A reader that displays each page one at a time.
 
-<Callout>
-	The documentation for this reader has not yet been written. Please consider contributing to the
-	documentation to help improve the knowledge base for all users!
-</Callout>
+**Features:**
+- **Double-tap zoom**: Double-tap to zoom in on the tapped location. Double-tap again to return to fit-to-screen view. Configurable zoom levels (2x, 2.5x, 3x, 4x) in reader settings.
+- **Pan while zoomed**: Click and drag (or touch drag) to pan around the zoomed page.
+- **Quality scaling for PDFs**: When zoomed in, the current page automatically requests a higher quality render from the server so text stays sharp.
+- **Tap sides to navigate**: Tap left/right edges to change pages (when not zoomed).
+- **Keyboard shortcuts**: Arrow keys navigate pages, `Z` toggles zoom.
+- **Reading direction**: Supports LTR and RTL reading directions.
+- **Double page display**: Auto, Always, or Off for displaying two pages side-by-side.
 
 ### Continuous scroll Reader
 
@@ -34,7 +38,9 @@ A reader that displays the entire book as one long page, allowing you to scroll 
 
 ## PDF Reader
 
+PDFs use the image-based reader by default, which provides double-tap zoom and quality scaling. There is also an optional native PDF viewer (browser's built-in PDF viewer) available via the reader settings.
+
 <Callout>
-	The documentation for this reader has not yet been written. Please consider contributing to the
+	The native PDF viewer documentation has not yet been written. Please consider contributing to the
 	documentation to help improve the knowledge base for all users!
 </Callout>

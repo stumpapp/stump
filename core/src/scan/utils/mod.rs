@@ -55,6 +55,13 @@ pub(crate) fn mtime_newer_than_datetime(
 	mtime > last_modified_at_secs
 }
 
+/// Whether a file's mtime is later than the stored one. Postgres stores microseconds, while
+/// file systems like ext4 report nanoseconds. Compared as is, every file with a sub-microsecond
+/// part in its mtime looked modified and was rebuilt on every scan
+fn modified_after(file_mtime: DateTime<Utc>, stored: DateTime<Utc>) -> bool {
+	file_mtime.timestamp_micros() > stored.timestamp_micros()
+}
+
 /// Checks whether the given [DirEntry] has been updated since the last scan, used for any
 /// walker-based fns. if not using a walker, e.g., for oneshots, use [mtime_newer_than_datetime] instead
 pub(crate) fn file_updated_since_scan(
@@ -65,7 +72,7 @@ pub(crate) fn file_updated_since_scan(
 		let system_time_converted: DateTime<Utc> = system_time.into();
 		let media_modified_at = last_modified_at.with_timezone(&Utc);
 		tracing::trace!(?system_time_converted, ?media_modified_at);
-		system_time_converted > media_modified_at
+		modified_after(system_time_converted, media_modified_at)
 	} else {
 		tracing::error!(
 			path = ?entry.path(),
@@ -95,3 +102,26 @@ pub(crate) async fn safely_get_current_mtime<T: AsRef<Path>>(path: T) -> u64 {
 
 // TODO(tests): sort out tests later. I had to remove them for now because
 // mocking apalis state and all that was too much
+
+#[cfg(test)]
+mod modified_after_tests {
+	use chrono::TimeZone;
+
+	use super::*;
+
+	#[test]
+	fn ignores_sub_microsecond_differences() {
+		let file_mtime = Utc.timestamp_opt(1_700_000_000, 270_035_897).unwrap();
+		// what Postgres keeps of it
+		let stored = Utc.timestamp_opt(1_700_000_000, 270_035_000).unwrap();
+		assert!(!modified_after(file_mtime, stored));
+	}
+
+	#[test]
+	fn detects_real_modifications() {
+		let stored = Utc.timestamp_opt(1_700_000_000, 270_035_000).unwrap();
+		let file_mtime = Utc.timestamp_opt(1_700_000_000, 270_036_000).unwrap();
+		assert!(modified_after(file_mtime, stored));
+		assert!(!modified_after(stored, file_mtime));
+	}
+}

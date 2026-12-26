@@ -20,7 +20,7 @@ rust-version = "1.97.1"
 # Please try to maintain alphabetical order for readability.
 
 [workspace.dependencies]
-alphanumeric-sort = "1.5.3"
+alphanumeric-sort = "1.5.8"
 apalis = { version = "0.7", features = ["limit", "tracing"] }
 apalis-cron = { version = "0.7" }
 async-graphql = { version = "7.2.1", features = [

@@ -95,8 +95,10 @@ pub async fn connect(config: &StumpConfig) -> Result<DatabaseConnection, CoreErr
 		SqlxSqliteConnector::from_sqlx_sqlite_pool(pool)
 	} else {
 		tracing::debug!("Postgres connection detected");
-		// TODO(postgres): tune for postgres
+		// The sqlx default of 10 connections starves concurrent scans and API requests
 		let connect_options = sea_orm::ConnectOptions::new(connection_url)
+			.max_connections(config.max_db_connections.max(1))
+			.min_connections(2)
 			.acquire_timeout(Duration::from_secs(config.db_timeout_secs))
 			.to_owned();
 		sea_orm::Database::connect(connect_options).await?

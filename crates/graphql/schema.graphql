@@ -3573,6 +3573,15 @@ type StumpConfig {
 	limit. Increasing can speed things up but will increase resource usage
 	"""
 	parallelismMultiplier: Int!
+	"""
+	How many series a library scan processes at the same time, on Postgres only. SQLite
+	allows a single writer, so scans there always process one series at a time. Each series
+	still builds its books concurrently (see `parallelism_multiplier`). 1 restores the old
+	sequential scan
+	"""
+	scanSeriesConcurrency: Int!
+	"The maximum number of pooled Postgres connections (default: 32)"
+	maxDbConnections: Int!
 	"The maximum size in bytes of an image upload"
 	maxImageUploadSize: Int!
 	"""

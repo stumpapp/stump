@@ -890,6 +890,21 @@ pub(crate) async fn visit_and_update_media(
 	tracing::debug!(elapsed = ?start.elapsed(), success_count, error_count, "Handled books from disk");
 
 	worker_ctx.report_progress(JobProgress::msg("Updating media in database"));
+	// Create missing tags up front, outside of the per-book transactions. Inside them the new
+	// tag rows stay locked until commit, and concurrently scanned series deadlock on shared tags
+	let visit_tag_names: HashSet<String> = build_results
+		.iter()
+		.flat_map(|result| match result {
+			BookVisitResult::Built(draft) => draft.tags.clone(),
+			BookVisitResult::Custom(custom) => custom
+				.meta
+				.as_ref()
+				.and_then(|meta| meta.tags.clone())
+				.unwrap_or_default(),
+		})
+		.filter(|name| !name.is_empty())
+		.collect();
+	TagCache::build(conn, visit_tag_names).await?;
 	let task_count = build_results.len() as i32;
 	let start = Instant::now();
 

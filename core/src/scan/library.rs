@@ -5,6 +5,7 @@ use std::{
 };
 
 use async_graphql::SimpleObject;
+use futures::StreamExt;
 use models::{
 	entity::{
 		library, library_config, library_scan_record, media, metadata_provider_config,
@@ -13,7 +14,10 @@ use models::{
 	services::scanned_directory::stored_mtimes_under_path,
 	shared::enums::{FileStatus, OrganizationMode, SeriesKind},
 };
-use sea_orm::{QuerySelect, Set, TransactionTrait, prelude::*, sea_query::OnConflict};
+use sea_orm::{
+	DatabaseBackend, QuerySelect, Set, TransactionTrait, prelude::*,
+	sea_query::OnConflict,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -62,6 +66,9 @@ use crate::{
 pub enum LibraryScanTask {
 	Init(InitTaskInput),
 	WalkSeries(PathBuf),
+	/// Several series which are walked and scanned concurrently, see
+	/// [`StumpConfig::scan_series_concurrency`](crate::config::StumpConfig)
+	WalkSeriesBatch(Vec<PathBuf>),
 	WalkOneshotsDirectory(PathBuf),
 	MetadataTask(SeriesScanTask),
 	SeriesTask {
@@ -126,7 +133,7 @@ impl LibraryScanJob {
 				ignore_rules,
 				max_depth: None,
 				options: self.options,
-				dir_mtimes: HashMap::new(),
+				dir_mtimes: Arc::default(),
 				series_id: None,
 				library_id: Some(self.id.clone()),
 				oneshots_directory: None,
@@ -258,6 +265,41 @@ impl LibraryScanJob {
 				..Default::default()
 			},
 			logs: result.logs,
+			subtasks: vec![],
+		})
+	}
+
+	/// The number of series to scan at once. Only Postgres scans concurrently: SQLite allows a
+	/// single writer, so concurrent series would wait on each other or fail with busy errors
+	fn series_concurrency(&self, ctx: &JobContext) -> usize {
+		series_concurrency_for(
+			ctx.conn().get_database_backend(),
+			ctx.apalis_state.config.scan_series_concurrency,
+		)
+	}
+
+	/// Walks one series and runs the tasks the walk produces right away, instead of queueing
+	/// them, so that several series can be scanned concurrently
+	async fn scan_series_inline(
+		&self,
+		ctx: &JobContext,
+		path: PathBuf,
+	) -> Result<JobTaskOutput<Self>, JobError> {
+		let walked = self
+			.execute_task(ctx, LibraryScanTask::WalkSeries(path))
+			.await?;
+		let mut output = walked.output;
+		let mut logs = walked.logs;
+		for subtask in walked.subtasks {
+			let result = self.execute_task(ctx, subtask).await?;
+			output.update(result.output);
+			logs.extend(result.logs);
+			// Series tasks do not produce further subtasks
+			debug_assert!(result.subtasks.is_empty());
+		}
+		Ok(JobTaskOutput {
+			output,
+			logs,
 			subtasks: vec![],
 		})
 	}
@@ -402,7 +444,7 @@ impl JobLifecycle for LibraryScanJob {
 				options: self.options,
 				// intentially empty here since walk_library only visits top-level dirs to discover series,
 				// so there is nothing to short-circuit
-				dir_mtimes: HashMap::new(),
+				dir_mtimes: Arc::default(),
 				series_id: None,
 				library_id: None,
 				oneshots_directory,
@@ -441,15 +483,24 @@ impl JobLifecycle for LibraryScanJob {
 			recovered_series,
 		};
 
-		let series_to_visit = series_to_visit
+		let series_concurrency = self.series_concurrency(ctx);
+		let series_paths = series_to_visit
 			.into_iter()
-			.map(LibraryScanTask::WalkSeries)
-			.chain(
-				series_to_create
-					.into_iter()
-					.map(LibraryScanTask::WalkSeries),
-			)
-			.collect::<Vec<LibraryScanTask>>();
+			.chain(series_to_create)
+			.collect::<Vec<PathBuf>>();
+		let series_to_visit = if series_concurrency > 1 {
+			// A batch holds a few rounds of concurrent series so that cancellation and
+			// progress still happen at a reasonable granularity
+			series_paths
+				.chunks(series_concurrency * 4)
+				.map(|chunk| LibraryScanTask::WalkSeriesBatch(chunk.to_vec()))
+				.collect::<Vec<LibraryScanTask>>()
+		} else {
+			series_paths
+				.into_iter()
+				.map(LibraryScanTask::WalkSeries)
+				.collect::<Vec<LibraryScanTask>>()
+		};
 
 		let oneshots_to_visit = oneshot_dirs_to_visit
 			.into_iter()
@@ -642,6 +693,22 @@ impl JobLifecycle for LibraryScanJob {
 		match task {
 			LibraryScanTask::MetadataTask(task) => {
 				return self.execute_series_scan_task(ctx, task, None).await;
+			},
+			LibraryScanTask::WalkSeriesBatch(paths) => {
+				let concurrency = self.series_concurrency(ctx);
+				let results = futures::stream::iter(
+					paths
+						.into_iter()
+						.map(|path| self.scan_series_inline(ctx, path)),
+				)
+				.buffer_unordered(concurrency)
+				.collect::<Vec<_>>()
+				.await;
+				for result in results {
+					let result = result?;
+					output.update(result.output);
+					logs.extend(result.logs);
+				}
 			},
 			LibraryScanTask::Init(input) => {
 				tracing::debug!("Executing the init task for library scan");
@@ -859,7 +926,7 @@ impl JobLifecycle for LibraryScanJob {
 						ignore_rules,
 						max_depth,
 						options: self.options,
-						dir_mtimes: (*self.dir_mtimes).clone(),
+						dir_mtimes: Arc::clone(&self.dir_mtimes),
 						series_id: series_id.clone(),
 						library_id: None,
 						oneshots_directory: None,
@@ -1000,7 +1067,7 @@ impl JobLifecycle for LibraryScanJob {
 						ignore_rules: build_ignore_rules(&self.config)?,
 						max_depth: None, // not needed
 						options: self.options,
-						dir_mtimes: (*self.dir_mtimes).clone(),
+						dir_mtimes: Arc::clone(&self.dir_mtimes),
 						series_id: None, // not needed
 						library_id: None,
 						oneshots_directory: None, // not needed
@@ -1201,4 +1268,23 @@ async fn handle_scan_complete(
 	}
 
 	Ok(())
+}
+
+fn series_concurrency_for(backend: DatabaseBackend, configured: usize) -> usize {
+	match backend {
+		DatabaseBackend::Postgres => configured.max(1),
+		_ => 1,
+	}
+}
+
+#[cfg(test)]
+mod series_concurrency_tests {
+	use super::*;
+
+	#[test]
+	fn only_postgres_scans_series_concurrently() {
+		assert_eq!(series_concurrency_for(DatabaseBackend::Postgres, 8), 8);
+		assert_eq!(series_concurrency_for(DatabaseBackend::Postgres, 0), 1);
+		assert_eq!(series_concurrency_for(DatabaseBackend::Sqlite, 8), 1);
+	}
 }

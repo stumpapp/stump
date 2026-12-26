@@ -36,6 +36,9 @@ pub trait PathUtils {
 	fn is_default_ignored(&self) -> bool;
 	/// Returns true if the file is an image.
 	fn is_supported(&self) -> bool;
+	/// Like [`PathUtils::is_supported`], but always reads the start of the file instead of
+	/// trusting an archive extension. Meant for files which are not in the database yet
+	fn is_supported_content(&self) -> bool;
 	/// Returns true if the file is an image.
 	fn is_image(&self) -> bool;
 }
@@ -109,6 +112,21 @@ impl PathUtils for Path {
 	/// Returns true if the file is a supported media file. This is a strict check when
 	/// infer can determine the file type, and a loose extension-based check when infer cannot.
 	fn is_supported(&self) -> bool {
+		// Opening every file to sniff its type turns a scan of an unchanged library into one
+		// random read per book, which takes hours on spinning disks with millions of books.
+		// Archive extensions are trusted; anything else is still sniffed as before
+		let by_extension = self.naive_content_type();
+		if by_extension.is_zip()
+			|| by_extension.is_rar()
+			|| by_extension.is_epub()
+			|| by_extension == ContentType::PDF
+		{
+			return true;
+		}
+		self.is_supported_content()
+	}
+
+	fn is_supported_content(&self) -> bool {
 		let content_type = ContentType::from_path(self);
 		content_type.is_zip()
 			|| content_type.is_rar()

@@ -1,4 +1,5 @@
-import type { IEpubPreferences } from '@readium/navigator'
+import { getScriptMode, type IEpubPreferences } from '@readium/navigator'
+import type { Publication } from '@readium/shared'
 import { ReadingMode, SupportedFont } from '@stump/graphql'
 
 import { toFamilyName } from '../themes'
@@ -27,6 +28,16 @@ type PreferenceSource = {
 	 * Current stage (viewport) width in CSS px, used to resolve `'auto'` column count.
 	 */
 	stageWidth?: number
+}
+
+/**
+ * Detect vertical-writing CJK publications using Readium's own script-mode
+ * classification (CJK language + explicit rtl progression).
+ */
+export function isVerticalWritingPublication(publication: Publication | null | undefined): boolean {
+	const metadata = publication?.metadata
+	if (!metadata) return false
+	return getScriptMode(metadata) === 'cjk-vertical'
 }
 
 const DEFAULT_PX = 16

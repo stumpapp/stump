@@ -29,6 +29,7 @@ const fragment = graphql(`
 		}
 		mediaCount
 		readCount
+		isOneshot
 	}
 `)
 
@@ -51,10 +52,14 @@ export default function RecentlyAddedSeriesItem({ series }: Props) {
 
 	const thumbnailData = data.stackedThumbnails
 
-	// TODO(oneshots): should this just lead to oneshotBook.id? for mobile feels like it warrants
-	// a badge or something to indicate it is a oneshot?
+	// TODO(oneshots): the behavior change (where tap leads to) feels like it warrants a badge
+	// or something to indicate it is a oneshot?
 	return (
-		<Pressable onPress={() => router.push(`/stump/${serverID}/series/${data.id}`)}>
+		<Pressable
+			onPress={() =>
+				router.push(`/stump/${serverID}/${data.isOneshot ? 'books' : 'series'}/${data.id}`)
+			}
+		>
 			{({ pressed }) => (
 				<View className="relative" style={{ opacity: pressed ? 0.8 : 1 }}>
 					<SeriesStackedThumbnails width={160} thumbnailData={thumbnailData} />

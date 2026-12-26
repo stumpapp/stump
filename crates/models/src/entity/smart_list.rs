@@ -8,9 +8,9 @@ use strum::{Display, EnumString};
 
 use super::{smart_list_access_rule, smart_list_view, user};
 use crate::{
-	entity::{smart_list_access_rule::SmartListAccessRole, user::AuthUser},
+	entity::user::AuthUser,
 	shared::{
-		enums::EntityVisibility,
+		enums::{AccessRole, EntityVisibility, UserPermission},
 		ordering::{OrderDirection, OrderingField},
 	},
 };
@@ -127,10 +127,7 @@ fn get_access_condition_base_subquery(
 		.filter(smart_list_access_rule::Column::UserId.eq(user.id.clone()))
 }
 
-fn get_access_condition_base_rule(
-	user: &AuthUser,
-	role: SmartListAccessRole,
-) -> Condition {
+fn get_access_condition_base_rule(user: &AuthUser, role: AccessRole) -> Condition {
 	// A common condition that asserts there is an entry for the user that has a role
 	// greater than or equal to the minimum role:
 	// 1 for reader, 2 for collaborator, 3 for co-creator
@@ -184,7 +181,7 @@ pub fn get_access_condition_for_user(
 	query_mine: bool,
 ) -> Option<Condition> {
 	if !query_all && !query_mine {
-		let base_rule = get_access_condition_base_rule(user, SmartListAccessRole::Reader);
+		let base_rule = get_access_condition_base_rule(user, AccessRole::Reader);
 		Some(get_access_rule(user, base_rule))
 	} else if query_mine {
 		Some(Condition::all().add(Column::CreatorId.eq(user.id.clone())))
@@ -232,24 +229,21 @@ impl Entity {
 	/// Find a smart list the user is allowed to modify
 	pub fn find_by_id_for_update(user: &AuthUser, id: ID) -> Select<Self> {
 		let select = Entity::find().filter(Column::Id.eq(id.to_string()));
-		if user.is_server_owner {
+		if user.has_permission(UserPermission::ManageServer) {
 			return select;
 		}
 
 		select.filter(
 			Condition::any()
 				.add(Column::CreatorId.eq(user.id.clone()))
-				.add(get_access_condition_base_rule(
-					user,
-					SmartListAccessRole::CoCreator,
-				)),
+				.add(get_access_condition_base_rule(user, AccessRole::CoCreator)),
 		)
 	}
 
 	/// Find a smart list the user is allowed to delete
 	pub fn find_by_id_for_delete(user: &AuthUser, id: ID) -> Select<Self> {
 		let select = Entity::find().filter(Column::Id.eq(id.to_string()));
-		if user.is_server_owner {
+		if user.has_permission(UserPermission::ManageServer) {
 			return select;
 		}
 
@@ -267,8 +261,7 @@ mod tests {
 	fn test_access_rules_base_rule() {
 		let user = get_default_user();
 
-		let condition =
-			get_access_condition_base_rule(&user, SmartListAccessRole::Reader);
+		let condition = get_access_condition_base_rule(&user, AccessRole::Reader);
 
 		let sql = condition_to_string(&condition);
 		assert_eq!(

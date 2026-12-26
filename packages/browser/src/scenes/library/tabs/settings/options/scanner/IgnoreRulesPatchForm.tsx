@@ -25,15 +25,11 @@ export default function IgnoreRulesPatchForm() {
 	const handleSubmit = useCallback(
 		({ ignoreRules }: CreateOrUpdateLibrarySchema) => {
 			patch({
-				// @ts-expect-error: This is fine?
-				config: {
-					...library.config,
-					ignoreRules: ignoreRules?.map(({ glob }) => glob),
-				},
+				config: { ignoreRules: ignoreRules?.map(({ glob }) => glob) },
 				scanAfterPersist: false,
 			})
 		},
-		[patch, library],
+		[patch],
 	)
 
 	return (

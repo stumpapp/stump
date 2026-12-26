@@ -32,15 +32,11 @@ export default function ReadingDefaultsScene() {
 	const handleSubmit = useCallback(
 		(params: PatchParams) => {
 			patch({
-				// @ts-expect-error: This is fine
-				config: {
-					...library.config,
-					...params,
-				},
+				config: params,
 				scanAfterPersist: false,
 			})
 		},
-		[patch, library.config],
+		[patch],
 	)
 
 	const schema = useMemo(() => buildReadingDefaultsSchema(library), [library])

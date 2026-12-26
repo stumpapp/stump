@@ -10,13 +10,14 @@ use axum_extra::{TypedHeader, headers::UserAgent};
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use graphql::data::{AuthContext, ServiceContext};
 use models::{
+	domain::oidc_sync::bootstrap_permissions,
 	entity::{
 		session,
 		user::{self, AuthUser, LoginUser},
 		user_login_activity,
 	},
 	services::user::create_user_with_preferences,
-	shared::image::ImageRef,
+	shared::{enums::UserPermission, image::ImageRef},
 };
 use reqwest::header;
 use sea_orm::{DatabaseConnection, EntityTrait, Set};
@@ -403,30 +404,27 @@ pub async fn register(
 		.await?
 		> 0;
 
-	let mut is_server_owner = false;
-
 	let session_user = fetch_session_user(&session, ctx.conn.as_ref()).await?;
 
 	if let Some(user) = session_user {
-		if !user.is_server_owner {
+		if !user.has_permission(UserPermission::CreateUser) {
 			return Err(APIError::Forbidden(String::from(
 				"You do not have permission to access this resource.",
 			)));
 		}
-	} else if session_user.is_none() && has_users {
+	} else if has_users {
 		// if users exist, a valid session is required to register a new user
 		return Err(APIError::Unauthorized);
-	} else if !has_users {
-		// if no users present, the user is automatically a server owner
-		is_server_owner = true;
 	}
 
 	let hashed_password = hash_password(&input.password, &ctx.config)?;
 
+	let initial_permissions = bootstrap_permissions(has_users, None, &[]);
+
 	let active_model = user::ActiveModel {
 		username: Set(input.username.clone()),
 		hashed_password: Set(hashed_password),
-		is_server_owner: Set(is_server_owner),
+		permissions: Set(initial_permissions),
 		..Default::default()
 	};
 	let updated_user = create_user_with_preferences(conn, active_model, None).await?;

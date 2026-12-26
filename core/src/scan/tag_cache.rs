@@ -24,7 +24,8 @@ impl TagCache {
 			return Ok(Self::default());
 		}
 
-		let names: Vec<_> = all_tag_names.iter().cloned().collect();
+		let mut names: Vec<_> = all_tag_names.iter().cloned().collect();
+		names.sort_unstable();
 		let mut map = HashMap::with_capacity(names.len());
 
 		for chunk in names.chunks(SQLITE_BIND_LIMIT) {
@@ -37,7 +38,9 @@ impl TagCache {
 			}
 		}
 
-		let missing: Vec<tag::ActiveModel> = all_tag_names
+		// Sorted, so that concurrent scans insert overlapping tags in the same order and wait
+		// on each other instead of deadlocking
+		let missing: Vec<tag::ActiveModel> = names
 			.iter()
 			.filter(|n| !map.contains_key(*n))
 			.map(|n| tag::ActiveModel {
@@ -50,12 +53,26 @@ impl TagCache {
 			let tag_cols = tag::Column::iter().count();
 			let batch_size = database::get_insert_batch_size(tag_cols);
 			for chunk in missing.chunks(batch_size) {
-				let inserted = tag::Entity::insert_many(chunk.to_vec())
-					.exec_with_returning(conn)
+				// Series are scanned concurrently, so another task may insert the same tag
+				// between the lookup above and this insert
+				tag::Entity::insert_many(chunk.to_vec())
+					.on_conflict_do_nothing_on([tag::Column::Name])
+					.exec(conn)
 					.await
 					.map_err(CoreError::from)?;
+			}
 
-				for row in inserted {
+			let missing_names: Vec<String> = all_tag_names
+				.iter()
+				.filter(|n| !map.contains_key(*n))
+				.cloned()
+				.collect();
+			for chunk in missing_names.chunks(SQLITE_BIND_LIMIT) {
+				let rows = tag::Entity::find()
+					.filter(tag::Column::Name.is_in(chunk.to_vec()))
+					.all(conn)
+					.await?;
+				for row in rows {
 					map.insert(row.name, row.id);
 				}
 			}

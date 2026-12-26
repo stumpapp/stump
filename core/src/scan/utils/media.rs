@@ -32,6 +32,7 @@ use crate::{
 		refresh_series, remove_series_thumbnails, resolve_series_membership,
 	},
 	scan::{
+		failures::{self, NewScanFailure},
 		options::{BookVisitOperation, BookVisitResult, CustomVisitResult},
 		tag_cache::TagCache,
 		utils::{BuiltEntityFutures, MAX_INSERT_CHUNK_SIZE},
@@ -293,6 +294,8 @@ async fn build_media(
 	worker_ctx: &JobContext,
 ) -> (VecDeque<MediaDraft>, Vec<JobExecuteLog>) {
 	let mut logs = vec![];
+	let mut failed = vec![];
+	let library_id = library_config.library_id.clone();
 	let book_count = paths.len();
 	let concurrency = worker_ctx.apalis_state.config.cpu_concurrency_limit();
 	tracing::debug!(book_count, concurrency, "Processing media");
@@ -315,6 +318,10 @@ async fn build_media(
 					},
 					Err((error, path)) => {
 						tracing::error!(error = ?error, ?path, "Failed to build book");
+						failed.push(NewScanFailure::from_error(
+							path.clone(),
+							&error.to_string(),
+						));
 						logs.push(
 							JobExecuteLog::error(format!(
 								"Failed to build book: {:?}",
@@ -351,6 +358,7 @@ async fn build_media(
 			},
 			Err((error, path)) => {
 				tracing::error!(error = ?error, ?path, "Failed to build book");
+				failed.push(NewScanFailure::from_error(path.clone(), &error.to_string()));
 				logs.push(
 					JobExecuteLog::error(format!(
 						"Failed to build book: {:?}",
@@ -368,6 +376,10 @@ async fn build_media(
 	let success_count = books.len();
 	let error_count = logs.len();
 	tracing::debug!(elapsed = ?start.elapsed(), success_count, error_count, "Built books from disk");
+
+	if let Some(library_id) = library_id.as_deref() {
+		failures::record(worker_ctx.conn(), library_id, failed).await;
+	}
 
 	(books, logs)
 }
@@ -765,6 +777,7 @@ pub(crate) async fn visit_and_update_media(
 	params: Vec<(PathBuf, BookVisitOperation)>,
 ) -> Result<MediaOperationOutput, JobError> {
 	let mut output = MediaOperationOutput::default();
+	let mut visit_failed = vec![];
 
 	if params.is_empty() {
 		tracing::trace!("No media to visit?");
@@ -832,6 +845,10 @@ pub(crate) async fn visit_and_update_media(
 						build_results.push_back(result);
 					},
 					Err((error, path)) => {
+						visit_failed.push(NewScanFailure::from_error(
+							PathBuf::from(&path),
+							&error.to_string(),
+						));
 						output.logs.push(
 							JobExecuteLog::error(format!(
 								"Failed to handle book: {:?}",
@@ -871,6 +888,10 @@ pub(crate) async fn visit_and_update_media(
 				build_results.push_back(result);
 			},
 			Err((error, path)) => {
+				visit_failed.push(NewScanFailure::from_error(
+					PathBuf::from(&path),
+					&error.to_string(),
+				));
 				output.logs.push(
 					JobExecuteLog::error(format!(
 						"Failed to handle book: {:?}",
@@ -889,7 +910,26 @@ pub(crate) async fn visit_and_update_media(
 	let error_count = output.logs.len();
 	tracing::debug!(elapsed = ?start.elapsed(), success_count, error_count, "Handled books from disk");
 
+	if let Some(library_id) = library_config.library_id.as_deref() {
+		failures::record(worker_ctx.conn(), library_id, visit_failed).await;
+	}
+
 	worker_ctx.report_progress(JobProgress::msg("Updating media in database"));
+	// Create missing tags up front, outside of the per-book transactions. Inside them the new
+	// tag rows stay locked until commit, and concurrently scanned series deadlock on shared tags
+	let visit_tag_names: HashSet<String> = build_results
+		.iter()
+		.flat_map(|result| match result {
+			BookVisitResult::Built(draft) => draft.tags.clone(),
+			BookVisitResult::Custom(custom) => custom
+				.meta
+				.as_ref()
+				.and_then(|meta| meta.tags.clone())
+				.unwrap_or_default(),
+		})
+		.filter(|name| !name.is_empty())
+		.collect();
+	TagCache::build(conn, visit_tag_names).await?;
 	let task_count = build_results.len() as i32;
 	let start = Instant::now();
 

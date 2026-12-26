@@ -1,6 +1,7 @@
 import { UserPermission } from '@stump/graphql'
 import {
 	BookOpenText,
+	FileWarning,
 	FlaskRound,
 	Image,
 	NotebookTabs,
@@ -47,6 +48,13 @@ export const createRouteGroups = (libraryId: string, basePath = ''): RouteGroup[
 				localeKey: 'options/thumbnails',
 				permissions: [UserPermission.ManageLibrary],
 				to: `${basePath}/libraries/${libraryId}/settings/thumbnails`,
+			},
+			{
+				icon: FileWarning,
+				label: 'Broken Files',
+				localeKey: 'options/broken-files',
+				permissions: [UserPermission.ManageLibrary],
+				to: `${basePath}/libraries/${libraryId}/settings/broken-files`,
 			},
 		],
 		label: 'Configuration',

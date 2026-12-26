@@ -905,7 +905,8 @@
 					"scanning": "Scannen",
 					"thumbnails": "Vorschaubilder",
 					"ignore-rules": "Dateien ignorieren",
-					"label": "Optionen"
+					"label": "Optionen",
+					"broken-files": "Defekte Dateien"
 				},
 				"integrations": {
 					"label": "Integrationen",
@@ -1091,6 +1092,27 @@
 						]
 					}
 				}
+			},
+			"options/broken-files": {
+				"title": "Defekte Dateien",
+				"description": "Dateien dieser Bibliothek, die der Scanner nicht lesen konnte, z. B. abgebrochene Downloads. Sie werden bei jedem Scan erneut geprüft",
+				"export": "CSV exportieren",
+				"all": "Alle",
+				"count": "{{count}} Dateien",
+				"columns": {
+					"path": "Pfad",
+					"kind": "Problem",
+					"detail": "Detail",
+					"size": "Größe",
+					"lastSeen": "Zuletzt gesehen"
+				},
+				"kinds": {
+					"NOT_AN_ARCHIVE": "Kein Archiv",
+					"INVALID_ARCHIVE": "Beschädigtes Archiv",
+					"UNREADABLE": "Nicht lesbar"
+				},
+				"emptyHeading": "Keine defekten Dateien",
+				"emptySubtitle": "Die letzten Scans konnten jede Datei dieser Bibliothek lesen"
 			}
 		},
 		"errorScene": {

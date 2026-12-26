@@ -934,7 +934,8 @@
           "scanning": "Scanning",
           "thumbnails": "Thumbnails",
           "ignore-rules": "Ignore Rules",
-          "label": "Configuration"
+          "label": "Configuration",
+          "broken-files": "Broken Files"
         },
         "integrations": {
           "label": "Integrations",
@@ -1121,6 +1122,27 @@
             ]
           }
         }
+      },
+      "options/broken-files": {
+        "title": "Broken Files",
+        "description": "Files in this library which the scanner could not read, e.g. broken downloads. They are rechecked on every scan",
+        "export": "Export CSV",
+        "all": "All",
+        "count": "{{count}} files",
+        "columns": {
+          "path": "Path",
+          "kind": "Problem",
+          "detail": "Detail",
+          "size": "Size",
+          "lastSeen": "Last seen"
+        },
+        "kinds": {
+          "NOT_AN_ARCHIVE": "Not an archive",
+          "INVALID_ARCHIVE": "Damaged archive",
+          "UNREADABLE": "Unreadable"
+        },
+        "emptyHeading": "No broken files",
+        "emptySubtitle": "The last scans could read every file of this library"
       }
     },
     "errorScene": {
@@ -3573,7 +3595,7 @@
       }
     },
     "errors": {
-    	"reportIssue": "Report Issue",
+      "reportIssue": "Report Issue",
       "unknown": "Unknown Error",
       "bookNotFound": {
         "title": "Book Not Found",

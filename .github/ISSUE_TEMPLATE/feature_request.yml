@@ -42,6 +42,6 @@ body:
   - type: textarea
     attributes:
       label: Additional context
-      description: Any exta context, screenshots, mockups, etc. about the feature request.
+      description: Any extra context, screenshots, mockups, etc. about the feature request.
     validations:
       required: false

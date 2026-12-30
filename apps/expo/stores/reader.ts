@@ -193,6 +193,13 @@ type Params = {
 	serverId?: string
 }
 
+const defaultsFromLibraryConfig = (
+	config: ImageReaderBookRef['libraryConfig'],
+): Partial<BookPreferences> => ({
+	...(config?.defaultReadingMode ? { readingMode: config.defaultReadingMode } : {}),
+	...(config?.defaultReadingDir ? { readingDirection: config.defaultReadingDir } : {}),
+})
+
 export const useBookPreferences = ({ book, ...params }: Params) => {
 	const serverCtx = useActiveServerSafe()
 
@@ -210,6 +217,12 @@ export const useBookPreferences = ({ book, ...params }: Params) => {
 	const setGlobalSettings = useReaderStore((state) => state.setGlobalSettings)
 
 	const bookSettings = useMemo(() => bookSettingsMap[book.id], [bookSettingsMap, book.id])
+	// Like the web reader: the server's defaults for this book (from its library, or from the
+	// book's own metadata) sit between the global reader settings and the per-book overrides
+	const libraryDefaults = useMemo(
+		() => defaultsFromLibraryConfig(book.libraryConfig),
+		[book.libraryConfig],
+	)
 	const overrideGlobalSettings = useMemo(() => bookOverrides[book.id], [bookOverrides, book.id])
 
 	const setBookPreferences = useCallback(
@@ -217,6 +230,7 @@ export const useBookPreferences = ({ book, ...params }: Params) => {
 			if (!bookSettings) {
 				addBookSettings(book.id, {
 					...globalSettings,
+					...libraryDefaults,
 					...updates,
 					serverID,
 				})
@@ -224,7 +238,15 @@ export const useBookPreferences = ({ book, ...params }: Params) => {
 				setBookSettingsFn(book.id, { ...updates, serverID })
 			}
 		},
-		[book.id, bookSettings, addBookSettings, globalSettings, setBookSettingsFn, serverID],
+		[
+			book.id,
+			bookSettings,
+			addBookSettings,
+			globalSettings,
+			libraryDefaults,
+			setBookSettingsFn,
+			serverID,
+		],
 	)
 
 	return {
@@ -232,6 +254,7 @@ export const useBookPreferences = ({ book, ...params }: Params) => {
 		overrideGlobalSettings,
 		preferences: {
 			...globalSettings,
+			...libraryDefaults,
 			...(overrideGlobalSettings && bookSettings ? bookSettings : {}),
 		},
 		setBookPreferences,

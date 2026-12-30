@@ -6,7 +6,9 @@ use models::{
 	entity::{library, media, media_analysis, media_metadata, reading_session, tag},
 	services::reading_timeline::sessions_with_events,
 	shared::{
-		analysis::MediaAnalysisData, enums::SeriesKind, image::ImageRef,
+		analysis::MediaAnalysisData,
+		enums::{ReadingDirection, ReadingMode, SeriesKind},
+		image::ImageRef,
 		ordering::OrderDirection,
 	},
 };
@@ -136,11 +138,25 @@ impl Media {
 	async fn library_config(&self, ctx: &Context<'_>) -> Result<LibraryConfig> {
 		let loader = ctx.data::<DataLoader<LibraryConfigLoader>>()?;
 
-		loader
+		let mut config = loader
 			.load_one(self.model.library_id.clone())
 			.await?
-			.map(LibraryConfig::from)
-			.ok_or_else(|| "Library config not found".into())
+			.ok_or("Library config not found")?;
+
+		// Clients take the reading mode and direction of a book from here, so a book whose
+		// metadata says how it is read overrides the library defaults. A preference set per
+		// book in the reader still wins on the client
+		if let Some((mode, dir)) = self
+			.metadata
+			.as_ref()
+			.and_then(|m| m.model.format.as_deref())
+			.and_then(reading_defaults_from_format)
+		{
+			config.default_reading_mode = mode;
+			config.default_reading_dir = dir;
+		}
+
+		Ok(LibraryConfig::from(config))
 	}
 
 	async fn analysis_data(
@@ -425,5 +441,48 @@ impl Media {
 			.ok_or("Library not found")?;
 
 		Ok(self.model.path.replace(&library_path, ""))
+	}
+}
+
+/// Maps the ComicInfo `Format` of a book to a reading mode and direction, if it names one.
+/// Webtoons are vertical strips read top to bottom, manga are paged right to left
+fn reading_defaults_from_format(format: &str) -> Option<(ReadingMode, ReadingDirection)> {
+	let format = format.to_lowercase();
+	let has = |words: &[&str]| words.iter().any(|w| format.contains(w));
+	if has(&[
+		"webtoon",
+		"web comic",
+		"webcomic",
+		"long strip",
+		"longstrip",
+		"vertical",
+	]) {
+		Some((ReadingMode::ContinuousVertical, ReadingDirection::Ltr))
+	} else if has(&["manga", "right to left", "right-to-left", "rtl"]) {
+		Some((ReadingMode::Paged, ReadingDirection::Rtl))
+	} else {
+		None
+	}
+}
+
+#[cfg(test)]
+mod reading_defaults_tests {
+	use super::*;
+
+	#[test]
+	fn maps_formats_to_reading_defaults() {
+		assert_eq!(
+			reading_defaults_from_format("Webtoon"),
+			Some((ReadingMode::ContinuousVertical, ReadingDirection::Ltr))
+		);
+		assert_eq!(
+			reading_defaults_from_format("Web Comic"),
+			Some((ReadingMode::ContinuousVertical, ReadingDirection::Ltr))
+		);
+		assert_eq!(
+			reading_defaults_from_format("Manga"),
+			Some((ReadingMode::Paged, ReadingDirection::Rtl))
+		);
+		assert_eq!(reading_defaults_from_format("TPB"), None);
 	}
 }

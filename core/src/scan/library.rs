@@ -577,7 +577,12 @@ impl JobLifecycle for LibraryScanJob {
 			.pending_dir_mtimes
 			.lock()
 			.map(|mut v| {
+				// A directory can be observed more than once (e.g. a series root that is also
+				// walked as part of its parent), and Postgres rejects an upsert batch that
+				// touches the same row twice. The last observation wins
 				v.drain(..) // i.e. yoink em all and clear the pending list in one go
+					.collect::<HashMap<String, u64>>()
+					.into_iter()
 					.map(|(path, mtime)| scanned_directory::ActiveModel {
 						path: Set(path),
 						last_mtime: Set(mtime as i64),

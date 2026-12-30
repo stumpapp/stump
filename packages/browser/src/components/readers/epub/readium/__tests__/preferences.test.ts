@@ -1,6 +1,49 @@
+import type { Publication } from '@readium/shared'
 import { ReadingMode } from '@stump/graphql'
 
-import { bookPreferencesToEpubPreferences, resolveEffectiveColumnCount } from '../preferences'
+import {
+	bookPreferencesToEpubPreferences,
+	isVerticalWritingPublication,
+	resolveEffectiveColumnCount,
+} from '../preferences'
+
+function publicationFor(language?: string, readingProgression?: 'ltr' | 'rtl') {
+	return {
+		metadata: {
+			languages: language ? [language] : undefined,
+			readingProgression,
+		},
+	} as unknown as Publication
+}
+
+describe('isVerticalWritingPublication', () => {
+	it('detects CJK with explicit rtl as vertical', () => {
+		expect(isVerticalWritingPublication(publicationFor('ja', 'rtl'))).toBe(true)
+		expect(isVerticalWritingPublication(publicationFor('zh-Hant', 'rtl'))).toBe(true)
+		expect(isVerticalWritingPublication(publicationFor('ko', 'rtl'))).toBe(true)
+	})
+
+	it('treats CJK with ltr or no direction as horizontal', () => {
+		expect(isVerticalWritingPublication(publicationFor('ja', 'ltr'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('zh'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('ko', 'ltr'))).toBe(false)
+	})
+
+	it('does not treat Traditional Mongolian or other rtl languages as vertical', () => {
+		expect(isVerticalWritingPublication(publicationFor('mn-Mong'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('mn-Mong-TM', 'ltr'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('mn-Cyrl'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('mn'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('ar', 'rtl'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('fa', 'rtl'))).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor('he', 'rtl'))).toBe(false)
+	})
+
+	it('returns false for missing metadata or language', () => {
+		expect(isVerticalWritingPublication(null)).toBe(false)
+		expect(isVerticalWritingPublication(publicationFor())).toBe(false)
+	})
+})
 
 describe('resolveEffectiveColumnCount', () => {
 	it('honors explicit column counts regardless of stage width', () => {

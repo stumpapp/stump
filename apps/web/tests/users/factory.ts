@@ -64,32 +64,30 @@ export async function createTestUser(browser: Browser, input: TestUser): Promise
 	return { id, page: userPage, cleanup, ...input }
 }
 
+export async function deleteUserByUsername(adminPage: Page, username: string): Promise<void> {
+	const listData = await executeGql<{ users: { nodes: { id: string; username: string }[] } }>(
+		adminPage,
+		`query E2EListUsers {
+			users(pagination: { none: { unpaginated: true } }) {
+				nodes { id username }
+			}
+		}`,
+	)
+	const existing = listData.users.nodes.find((user) => user.username === username)
+	if (existing) {
+		await executeGql(
+			adminPage,
+			`mutation E2EDeleteUser($id: ID!) { deleteUser(id: $id, hardDelete: true) { id } }`,
+			{ id: existing.id },
+		)
+	}
+}
+
 /**
  * delete and then recreate the user, ensuring a fresh state each time called
  */
 export async function ensureUser(adminPage: Page, input: TestUser): Promise<string> {
-	const listData = await executeGql<{ users: { nodes: { id: string; username: string }[] } }>(
-		adminPage,
-		`
-				query E2EListUsers {
-					users(pagination: { none: { unpaginated: true } }) {
-						nodes { id username }
-					}
-				}
-			`,
-	)
-	const existing = listData.users.nodes.find((u) => u.username === input.username)
-	if (existing) {
-		await executeGql(
-			adminPage,
-			`
-					mutation E2EDeleteUser($id: ID!) {
-						deleteUser(id: $id, hardDelete: true) { id }
-					}
-				`,
-			{ id: existing.id },
-		)
-	}
+	await deleteUserByUsername(adminPage, input.username)
 
 	const createData = await executeGql<{ createUser: { id: string } }>(
 		adminPage,

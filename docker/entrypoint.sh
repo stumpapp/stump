@@ -1,18 +1,21 @@
 #!/usr/bin/env sh
 
-# Depending on the values passed for PUID/PGID via environment variables,
-# either starts the stump server daemon as root or as a regular user
-# 
-# Also takes care of assigning proper attributes to the folders /data, /config and /app
+# When the container starts us as non-root, it owns user and permission setup (PUID/PGID are ignored
+# and mounted paths are assumed to be writable)
+if [ "$(id -u)" -ne 0 ]; then
+    cd /app || exit 1
+    exec /app/stump "$@"
+fi
+
 PUID=${PUID:-0}
 PGID=${PGID:-0}
 
 USER=stump
 GROUP=stump
 
-# GUID between 1-99 are typically reserved for system use, so we warn the user
-if [[ "$PUID" -lt 100 && "$PUID" -ne 0 ]]; then
-    echo "The provided PGID is below 100. This is typically reserved for system use and may cause unexpected behavior."
+# UIDs between 1-99 are typically reserved for system use, so we warn the user
+if [ "$PUID" -lt 100 ] && [ "$PUID" -ne 0 ]; then
+    echo "The provided PUID is below 100. This is typically reserved for system use and may cause unexpected behavior."
 fi
 
 
@@ -36,20 +39,11 @@ if ! grep -q "^${USER}:" /etc/passwd; then
     adduser -u $PUID -G $GROUP -D -H $USER
 fi
 
-# If a TZ is set, symlink /etc/localtime to it
-if [ -n "${TZ:-}" ]; then
-    echo "Setting timezone to $TZ"
-    rm -f /etc/localtime # Remove existing symlink if present (shouldn't be)
-    ln -snf "/usr/share/zoneinfo/$TZ" /etc/localtime
-    echo "$TZ" > /etc/timezone
-fi
 
-# Change current working directory
 cd /app
 
-if [[ "$PUID" -eq 0 ]]; then
-    # Run as root
-    /app/stump
+if [ "$PUID" -eq 0 ]; then
+    exec /app/stump "$@"
 else
     # Set ownership on config, app, and data dir
     chown -R "$PUID":"$PGID" /app

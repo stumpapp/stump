@@ -48,6 +48,34 @@ pub fn get_test_complex_rar_path() -> String {
 		.to_string()
 }
 
+pub fn get_test_traversal_parent_rar_path() -> String {
+	test_data_dir()
+		.join("rar-traversal-parent.rar")
+		.to_string_lossy()
+		.to_string()
+}
+
+pub fn get_test_traversal_root_rar_path() -> String {
+	test_data_dir()
+		.join("rar-traversal-root.rar")
+		.to_string_lossy()
+		.to_string()
+}
+
+pub fn get_test_corrupt_crc_rar_path() -> String {
+	test_data_dir()
+		.join("rar-corrupt-crc.rar")
+		.to_string_lossy()
+		.to_string()
+}
+
+pub fn get_test_empty_rar_path() -> String {
+	test_data_dir()
+		.join("rar-empty.rar")
+		.to_string_lossy()
+		.to_string()
+}
+
 pub fn get_test_epub_path() -> String {
 	test_data_dir()
 		.join("book.epub")

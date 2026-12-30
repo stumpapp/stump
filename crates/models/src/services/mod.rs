@@ -1,3 +1,4 @@
+pub mod author;
 pub mod reading_progress;
 pub mod reading_stats;
 pub mod reading_timeline;

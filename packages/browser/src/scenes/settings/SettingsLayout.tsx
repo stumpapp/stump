@@ -25,9 +25,7 @@ export default function SettingsLayout() {
 
 	if (!user) {
 		return (
-			<Navigate
-				to={`/auth?redirect=${encodeURIComponent(location.pathname + window.location.search)}`}
-			/>
+			<Navigate to={`/auth?redirect=${encodeURIComponent(location.pathname + location.search)}`} />
 		)
 	}
 

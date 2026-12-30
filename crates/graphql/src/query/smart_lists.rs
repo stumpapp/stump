@@ -1,6 +1,7 @@
 use super::smart_lists_builder::{build_books_query, build_smart_list_items};
 use crate::{
 	data::{AuthContext, CoreContext},
+	error_message,
 	guard::PermissionGuard,
 	input::smart_lists::{SmartListFilterGroupInput, SmartListsInput},
 	object::{
@@ -35,10 +36,9 @@ impl SmartListsQuery {
 		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
 
 		let query_all = input.all.unwrap_or(false);
-		if query_all && !user.is_server_owner {
-			return Err(
-				"Cannot query all smart lists unless you are a server owner".into()
-			);
+		if query_all && !user.has_permission(UserPermission::ViewAllSmartLists) {
+			tracing::error!(user = %user.username, "User lacks permission to see all smart lists");
+			return Err(error_message::FORBIDDEN_ACTION.into());
 		}
 
 		let mine = input.mine.unwrap_or(false);

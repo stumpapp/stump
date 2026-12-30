@@ -1,25 +1,17 @@
 import { useGraphQLMutation } from '@stump/client'
-import {
-	CreateOrUpdateLibraryInput,
-	extractErrorMessage,
-	graphql,
-	useFragment,
-	UserPermission,
-} from '@stump/graphql'
+import { extractErrorMessage, graphql, useFragment, UserPermission } from '@stump/graphql'
 import { useQueryClient } from '@tanstack/react-query'
-import omit from 'lodash/omit'
-import pick from 'lodash/pick'
 import { lazy, Suspense, useCallback } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { toast } from 'sonner'
 
 import { useAppContext } from '@/context'
 import { useTranslate } from '@/hooks/useTranslate'
+import { usePaths } from '@/paths'
 
-import { useLibraryContext } from '../../context'
+import { useLibraryContext } from '../../../../components/library/context'
 import { LibraryManagementContext, LibraryPatchParams } from './context'
 import { ScanOptions } from './options/scanner/history/ScanHistoryTable'
-import { transformConfigForMutation } from './utils'
 
 const BasicSettingsScene = lazy(() => import('./basics/BasicSettingsScene'))
 const ThumbnailSettingsScene = lazy(() => import('./options/thumbnails/ThumbnailSettingsScene'))
@@ -28,7 +20,7 @@ const LibraryAnalysisScene = lazy(() => import('./integrations/analysis'))
 const LibraryMetadataScene = lazy(() => import('./integrations/metadata'))
 const LibraryReadingDefaultsScene = lazy(() => import('./options/readingDefaults'))
 
-const AccessControlScene = lazy(() => import('./danger/accessControl'))
+const AccessControlScene = lazy(() => import('./danger/AccessControlScene'))
 const DeletionScene = lazy(() => import('./danger/deletion'))
 
 export const LibrarySettingsConfig = graphql(`
@@ -77,10 +69,9 @@ export const LibrarySettingsConfig = graphql(`
 	}
 `)
 
-// TODO(chore): swap to patchLibrary instead, i am too unmotivated for that chore right now
-const editMutation = graphql(`
-	mutation LibrarySettingsRouterEditLibraryMutation($id: ID!, $input: CreateOrUpdateLibraryInput!) {
-		updateLibrary(id: $id, input: $input) {
+const patchMutation = graphql(`
+	mutation LibrarySettingsRouterPatchLibraryMutation($id: ID!, $input: PatchLibraryInput!) {
+		patchLibrary(id: $id, input: $input) {
 			id
 		}
 	}
@@ -101,7 +92,7 @@ export default function LibrarySettingsRouter() {
 
 	const client = useQueryClient()
 
-	const { mutate: editLibrary, isPending } = useGraphQLMutation(editMutation, {
+	const { mutate: patchLibrary, isPending } = useGraphQLMutation(patchMutation, {
 		onSuccess: async () => {
 			client.invalidateQueries({
 				predicate: ({ queryKey }) =>
@@ -138,32 +129,17 @@ export default function LibrarySettingsRouter() {
 
 	const canScan = checkPermission(UserPermission.ScanLibrary)
 	const canAccessMetadata = checkPermission(UserPermission.MetadataFetchRecordRead)
+	const canReadUsers = checkPermission(UserPermission.ReadUsers)
 
-	// TODO(chore): swap to patchLibrary instead, i am too unmotivated for that chore right now
-	/**
-	 * A pseudo-patch function which will update the library, mixing what is present in the cache
-	 * with the updates provided.
-	 */
 	const patch = useCallback(
 		(updates: LibraryPatchParams) => {
 			if (isPending) return
-			// TODO: This cast is very unsafe and the cause of multiple bugs already. Fix it.
-			const configWithoutId = omit(
-				updates.config ? { ...config, ...updates.config } : config,
-				'id',
-			) as CreateOrUpdateLibraryInput['config']
-			const adjustedConfig = transformConfigForMutation(configWithoutId)
-			const payload = {
-				// Note: pick returns a deep partial for whatever reason, so we cast it. This should be safe
-				...(pick(library, ['name', 'description', 'emoji', 'path']) as typeof library),
-				...updates,
-				config: adjustedConfig,
-				tags: updates.tags ? updates.tags : library?.tags?.map(({ name }) => name),
-			} satisfies CreateOrUpdateLibraryInput
-			editLibrary({ id: library.id, input: payload })
+			patchLibrary({ id: library.id, input: updates })
 		},
-		[editLibrary, library, config, isPending],
+		[patchLibrary, library.id, isPending],
 	)
+
+	const redirectTo = usePaths().libraryManage(library.id)
 
 	return (
 		<LibraryManagementContext.Provider
@@ -187,9 +163,11 @@ export default function LibrarySettingsRouter() {
 					<Route path="analysis" element={<LibraryAnalysisScene />} />
 					{canAccessMetadata && <Route path="metadata" element={<LibraryMetadataScene />} />}
 
-					<Route path="" element={<Navigate to="access-control" replace />} />
-					<Route path="access-control" element={<AccessControlScene />} />
+					{canReadUsers && <Route path="access-control" element={<AccessControlScene />} />}
 					<Route path="delete" element={<DeletionScene />} />
+
+					{/* must be absolute or it will append `/basics` infinite */}
+					<Route path="*" element={<Navigate to={`${redirectTo}/basics`} replace />} />
 				</Routes>
 			</Suspense>
 		</LibraryManagementContext.Provider>

@@ -13,6 +13,7 @@ const config: CodegenConfig = {
 		'../client/src/**/*.tsx',
 		'../../apps/expo/**/*.tsx',
 		'../../apps/expo/**/*.ts',
+		'!../../**/node_modules/**',
 	],
 	generates: {
 		'./src/client/': {

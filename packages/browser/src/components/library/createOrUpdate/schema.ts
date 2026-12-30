@@ -17,7 +17,7 @@ import omit from 'lodash/omit'
 import { match } from 'ts-pattern'
 import { z } from 'zod'
 
-import { ILibraryContext } from '@/scenes/library/context'
+import { ILibraryContext } from '@/components/library/context'
 
 type Library = ILibraryContext['library']
 
@@ -133,11 +133,9 @@ const buildBaseSchema = (
 ) =>
 	z.object({
 		convertRarToZip: z.boolean(),
-		defaultReadingDir: z.enum(['LTR', 'RTL']).optional(),
-		defaultReadingImageScaleFit: z.enum(['AUTO', 'HEIGHT', 'WIDTH', 'NONE']).optional(),
-		defaultReadingMode: z
-			.enum(['PAGED', 'CONTINUOUS_VERTICAL', 'CONTINUOUS_HORIZONTAL'])
-			.optional(),
+		defaultReadingDir: z.enum(ReadingDirection).optional(),
+		defaultReadingImageScaleFit: z.enum(ReadingImageScaleFit).optional(),
+		defaultReadingMode: z.enum(ReadingMode).optional(),
 		description: z.string().nullable().optional(),
 		generateFileHashes: z.boolean(),
 		generateKoreaderHashes: z.boolean(),
@@ -222,6 +220,8 @@ const buildBaseSchema = (
 			)
 			.optional(),
 		thumbnailConfig,
+		oidcGroups: z.array(z.string()).nullish(),
+		allowedUserIds: z.array(z.string()).nullish(),
 		processThumbnailColorsEvenWithoutConfig: z.boolean(),
 	})
 
@@ -275,9 +275,32 @@ export const formDefaults = (
 	thumbnailConfig: intoFormThumbnailConfig(library?.config.thumbnailConfig),
 	processThumbnailColorsEvenWithoutConfig:
 		library?.config.processThumbnailColorsEvenWithoutConfig ?? false,
+	oidcGroups: library?.oidcGroups || [],
+	allowedUserIds: [],
 })
 
 // TODO: Investigate https://the-guild.dev/graphql/codegen/plugins/typescript/typescript-validation-schema
+
+export const intoLibraryConfigInput = (values: CreateOrUpdateLibrarySchema): LibraryConfigInput => {
+	const { ignoreRules, thumbnailConfig, ...config } = omit(values, [
+		'name',
+		'path',
+		'description',
+		'tags',
+		'scanAfterPersist',
+		'oidcGroups',
+		'allowedUserIds',
+	])
+
+	return {
+		...config,
+		defaultReadingDir: config.defaultReadingDir ?? ReadingDirection.Ltr,
+		defaultReadingImageScaleFit: config.defaultReadingImageScaleFit ?? ReadingImageScaleFit.Height,
+		defaultReadingMode: config.defaultReadingMode ?? ReadingMode.Paged,
+		ignoreRules: ignoreRules.map(({ glob }) => glob),
+		thumbnailConfig: intoThumbnailConfig(thumbnailConfig),
+	} satisfies LibraryConfigInput
+}
 
 export const intoThumbnailConfig = (
 	config: CreateOrUpdateLibrarySchema['thumbnailConfig'],

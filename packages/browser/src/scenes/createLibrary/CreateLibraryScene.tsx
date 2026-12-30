@@ -1,5 +1,5 @@
 import { useGraphQLMutation, useSDK, useSuspenseGraphQL } from '@stump/client'
-import { CreateOrUpdateLibraryInput, graphql } from '@stump/graphql'
+import { CreateLibraryInput, graphql } from '@stump/graphql'
 import { handleApiError } from '@stump/sdk'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo } from 'react'
@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 
 import {
 	CreateOrUpdateLibrarySchema,
-	intoThumbnailConfig,
+	intoLibraryConfigInput,
 } from '@/components/library/createOrUpdate'
 import { CreateSceneHeader } from '@/components/sharedLayout'
 import { useConfetti } from '@/hooks/useConfetti'
@@ -30,7 +30,7 @@ const query = graphql(`
 `)
 
 const mutation = graphql(`
-	mutation CreateLibrarySceneCreateLibrary($input: CreateOrUpdateLibraryInput!) {
+	mutation CreateLibrarySceneCreateLibrary($input: CreateLibraryInput!) {
 		createLibrary(input: $input) {
 			id
 		}
@@ -69,28 +69,17 @@ export default function CreateLibraryScene() {
 	 */
 	const handleSubmit = useCallback(
 		(values: CreateOrUpdateLibrarySchema) => {
-			const {
-				name,
-				path,
-				description,
-				tags,
-				scanAfterPersist,
-				ignoreRules,
-				thumbnailConfig,
-				...config
-			} = values
+			const { name, path, description, tags, scanAfterPersist, oidcGroups, allowedUserIds } = values
 
-			const input: CreateOrUpdateLibraryInput = {
-				config: {
-					...config,
-					ignoreRules: ignoreRules.map(({ glob }) => glob),
-					thumbnailConfig: intoThumbnailConfig(thumbnailConfig),
-				} as CreateOrUpdateLibraryInput['config'],
+			const input: CreateLibraryInput = {
+				config: intoLibraryConfigInput(values),
 				description,
 				name,
 				path,
 				scanAfterPersist,
 				tags: tags?.map(({ label }) => label).filter(Boolean),
+				oidcGroups,
+				allowedUserIds: allowedUserIds?.length ? allowedUserIds : undefined,
 			}
 
 			createLibrary({ input })

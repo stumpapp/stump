@@ -6213,10 +6213,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@panzoom/panzoom@npm:^4.6.0":
-  version: 4.6.1
-  resolution: "@panzoom/panzoom@npm:4.6.1"
-  checksum: 10c0/57ef3611849e0957cf83855a8764ac5c218c5936699c79cbd7d87371c58eea0b82138f97b557f34c3ac20a05cf432379954cef2578b896164d5d3825c5946b5f
+"@panzoom/panzoom@npm:^4.6.2":
+  version: 4.6.2
+  resolution: "@panzoom/panzoom@npm:4.6.2"
+  checksum: 10c0/a113d1a16c7a97bafbe3cf94aeb2d38e80492e3415d1a3fb68576d5f039bcdf28872ef6a28509168d063b619e51d82f6b4f2e8723068d764b38d169a178ac110
   languageName: node
   linkType: hard
 
@@ -11202,7 +11202,7 @@ __metadata:
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@graphql-codegen/cli": "npm:^5.0.5"
     "@hookform/resolvers": "npm:^7.0.9"
-    "@panzoom/panzoom": "npm:^4.6.0"
+    "@panzoom/panzoom": "npm:^4.6.2"
     "@radix-ui/react-slot": "npm:^1.3.3"
     "@readium/navigator": "npm:2.14.0"
     "@readium/navigator-html-injectables": "npm:2.9.2"

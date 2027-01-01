@@ -11671,7 +11671,7 @@ __metadata:
     tw-animate-css: "npm:^1.4.0"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.3.5"
-    vite-plugin-compression2: "npm:^2.5.3"
+    vite-plugin-compression2: "npm:^2.5.4"
     vite-plugin-pwa: "npm:^1.3.0"
     vite-plugin-react-fallback-throttle: "npm:^0.1.3"
     vite-plugin-tsconfig-paths: "npm:^1.4.1"
@@ -32228,13 +32228,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite-plugin-compression2@npm:^2.5.3":
-  version: 2.5.3
-  resolution: "vite-plugin-compression2@npm:2.5.3"
+"vite-plugin-compression2@npm:^2.5.4":
+  version: 2.5.4
+  resolution: "vite-plugin-compression2@npm:2.5.4"
   dependencies:
     "@rollup/pluginutils": "npm:^5.1.0"
     tar-mini: "npm:^0.2.0"
-  checksum: 10c0/c5311b8040e156adb6ae0c7aabb0ef90e55a76292dcf70ac53af34611daf6c47c0a1a443f6ada0e717a8f104f30f8073d2f3b3b7832a2edbd7af68085c6dffaf
+  checksum: 10c0/01b5f3355dd7606a625423331f791b4d545a750b9602897554eae34f1a59ecf6696455d6847a20ecc1f6bc32ec843b82e48be1ef2b045bf8bf328dc4aac850a1
   languageName: node
   linkType: hard
 

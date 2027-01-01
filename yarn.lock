@@ -6645,32 +6645,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-checkbox@npm:^1.0.4":
-  version: 1.3.3
-  resolution: "@radix-ui/react-checkbox@npm:1.3.3"
-  dependencies:
-    "@radix-ui/primitive": "npm:1.1.3"
-    "@radix-ui/react-compose-refs": "npm:1.1.2"
-    "@radix-ui/react-context": "npm:1.1.2"
-    "@radix-ui/react-presence": "npm:1.1.5"
-    "@radix-ui/react-primitive": "npm:2.1.3"
-    "@radix-ui/react-use-controllable-state": "npm:1.2.2"
-    "@radix-ui/react-use-previous": "npm:1.1.1"
-    "@radix-ui/react-use-size": "npm:1.1.1"
-  peerDependencies:
-    "@types/react": "*"
-    "@types/react-dom": "*"
-    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-  checksum: 10c0/5eeb78e37a6c9611a638a80b309c931dd6f1f8968357ab2abb453505392fa1397491441447ca2d5f4381faaac7fab2dc84c780e8ce27d931bd203fa014088b74
-  languageName: node
-  linkType: hard
-
 "@radix-ui/react-checkbox@npm:^1.3.3":
   version: 1.4.1
   resolution: "@radix-ui/react-checkbox@npm:1.4.1"
@@ -6693,6 +6667,33 @@ __metadata:
     "@types/react-dom":
       optional: true
   checksum: 10c0/2e3401758684f95a0c0d987f63e0954dde5feb0e35c2fe84df77c6eccbce927d2217ba4f7455baf596c196866911a0c0628608b3be1065f3e308dc2cb670105d
+  languageName: node
+  linkType: hard
+
+"@radix-ui/react-checkbox@npm:^1.4.8":
+  version: 1.4.8
+  resolution: "@radix-ui/react-checkbox@npm:1.4.8"
+  dependencies:
+    "@radix-ui/react-compose-refs": "npm:1.1.7"
+    "@radix-ui/react-context": "npm:1.3.2"
+    "@radix-ui/react-presence": "npm:1.1.17"
+    "@radix-ui/react-primitive": "npm:2.2.6"
+    "@radix-ui/react-use-callback-ref": "npm:1.1.9"
+    "@radix-ui/react-use-controllable-state": "npm:1.3.6"
+    "@radix-ui/react-use-is-hydrated": "npm:0.1.5"
+    "@radix-ui/react-use-size": "npm:1.1.10"
+    "@radix-ui/utils": "npm:0.0.8"
+  peerDependencies:
+    "@types/react": "*"
+    "@types/react-dom": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    "@types/react-dom":
+      optional: true
+  checksum: 10c0/1c1fd6d35dcfcd77d255b2d49474c5c277ccbaf1dc9a84d066e7a0a875152eb3d8be501f27069ad954dc684b55284be9aab7cf00d70d41ea9de6fb4867752070
   languageName: node
   linkType: hard
 
@@ -6889,6 +6890,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-compose-refs@npm:1.1.7":
+  version: 1.1.7
+  resolution: "@radix-ui/react-compose-refs@npm:1.1.7"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/310c42f6d99900a5400684d153fa36fa6f1cd6cd43ee32f5b103f7e6e5ef247f08c434649b6dec3bc5a414f9667865b33a92e71fdf1b59b1724362b5f26ae5ca
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-context-menu@npm:^2.1.5":
   version: 2.2.16
   resolution: "@radix-ui/react-context-menu@npm:2.2.16"
@@ -7011,6 +7025,19 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/5940a38fc50b9e0f8ec9ff9ea0c89ce376cccacbd9fdd5720029524068acf41958e3727ce80ff9200ad94145c1712d2bc0070413b3b420f529b319caa643a7f4
+  languageName: node
+  linkType: hard
+
+"@radix-ui/react-context@npm:1.3.2":
+  version: 1.3.2
+  resolution: "@radix-ui/react-context@npm:1.3.2"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/c93f9fd588337129a2701791f6fb480fdd630adcdaf463e19d071cab8dcb93ecacaa94460054bb0bbe8ed780bc4e32b393736727a8f3565a2d3a20cd075ff408
   languageName: node
   linkType: hard
 
@@ -8059,6 +8086,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-presence@npm:1.1.17":
+  version: 1.1.17
+  resolution: "@radix-ui/react-presence@npm:1.1.17"
+  dependencies:
+    "@radix-ui/react-use-layout-effect": "npm:1.1.8"
+    "@radix-ui/utils": "npm:0.0.8"
+  peerDependencies:
+    "@types/react": "*"
+    "@types/react-dom": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    "@types/react-dom":
+      optional: true
+  checksum: 10c0/071122bb67e5ab3818e3756e84456217152cad9055fae284a1b5e0c4684a22b5f7a59b47883ed1885868053d2c5042455c6782af77ec171029455ae678304312
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-presence@npm:1.1.5":
   version: 1.1.5
   resolution: "@radix-ui/react-presence@npm:1.1.5"
@@ -8209,6 +8256,25 @@ __metadata:
     "@types/react-dom":
       optional: true
   checksum: 10c0/b8caf14cfd8ac3b5cd8af5890eff3ad9e1fcfa5575f13701779e91cf59a6338d9751e9d1c1d675dc3c40b016da8da7292a6648f1fc230ae11510a88b28c33e30
+  languageName: node
+  linkType: hard
+
+"@radix-ui/react-primitive@npm:2.2.6":
+  version: 2.2.6
+  resolution: "@radix-ui/react-primitive@npm:2.2.6"
+  dependencies:
+    "@radix-ui/react-slot": "npm:1.5.6"
+  peerDependencies:
+    "@types/react": "*"
+    "@types/react-dom": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    "@types/react-dom":
+      optional: true
+  checksum: 10c0/5db9576dd0da85bb5d52b28bae1641d4b9f3a30ea9bbea655d371c3d70c4726933727994f4e7a5cce79a29ce4fd5dcea4b849da0462aa0dfde86cd17efb06aa0
   languageName: node
   linkType: hard
 
@@ -8575,6 +8641,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-slot@npm:1.5.6":
+  version: 1.5.6
+  resolution: "@radix-ui/react-slot@npm:1.5.6"
+  dependencies:
+    "@radix-ui/react-compose-refs": "npm:1.1.7"
+    "@radix-ui/utils": "npm:0.0.8"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/89983e0a14802ec92a851a385ff677767f19c99b99dd63e4c0ac1786627396c52fd38f71ec17e57f77bb0145e144ac2ea6d1e8c755d4c2b5a2e1f3a83646044d
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-switch@npm:^1.0.3":
   version: 1.2.6
   resolution: "@radix-ui/react-switch@npm:1.2.6"
@@ -8778,6 +8860,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-use-callback-ref@npm:1.1.9":
+  version: 1.1.9
+  resolution: "@radix-ui/react-use-callback-ref@npm:1.1.9"
+  dependencies:
+    "@radix-ui/react-use-layout-effect": "npm:1.1.8"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/06e4cdc38c77a221eb7bc9865b6ae6a3abf12eab479f7b067fa67cd1c30afe27794d01eafba40a7c482518676d718b34fe84905b255f8d67d33358b79e2b0512
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-use-controllable-state@npm:1.1.0":
   version: 1.1.0
   resolution: "@radix-ui/react-use-controllable-state@npm:1.1.0"
@@ -8859,6 +8956,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-use-controllable-state@npm:1.3.6":
+  version: 1.3.6
+  resolution: "@radix-ui/react-use-controllable-state@npm:1.3.6"
+  dependencies:
+    "@radix-ui/react-use-effect-event": "npm:0.0.9"
+    "@radix-ui/react-use-layout-effect": "npm:1.1.8"
+    "@radix-ui/utils": "npm:0.0.8"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/707b6bb4e5eb7f9ed9f1c1f5a35abfd07fcd2f81d967a91d0d211be602d1db46df61ea8bda02d7c7389b263ef2eda69c65721e2e56015b12a633d17c5a55f8fd
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-use-effect-event@npm:0.0.2":
   version: 0.0.2
   resolution: "@radix-ui/react-use-effect-event@npm:0.0.2"
@@ -8901,6 +9015,21 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/36eb3523d3c30e88615e0492aed5c644e61eb4fec98097de0fb2ee1cf33d7684b76e8a34bedb0aa7c25b412e0ef56c83b16772e9716d03d61901bc1b98cb1993
+  languageName: node
+  linkType: hard
+
+"@radix-ui/react-use-effect-event@npm:0.0.9":
+  version: 0.0.9
+  resolution: "@radix-ui/react-use-effect-event@npm:0.0.9"
+  dependencies:
+    "@radix-ui/react-use-layout-effect": "npm:1.1.8"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/57b24c21788310cf31f29a9338d6eeb002a468e66f36012a90cd1fa0933df8346c05041566f337faac700543b7e62ae7287d8fc67212e2031044ef217e5e216d
   languageName: node
   linkType: hard
 
@@ -8977,6 +9106,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-use-is-hydrated@npm:0.1.5":
+  version: 0.1.5
+  resolution: "@radix-ui/react-use-is-hydrated@npm:0.1.5"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/1c1f56ae33228c94e5d511ab03b75eb438f688d7893c1162179e9aa861636f3646a57ea8138310bbf20ba47b37ac35617877e99879142ac056ad3f1ab267c69c
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-use-layout-effect@npm:1.1.0":
   version: 1.1.0
   resolution: "@radix-ui/react-use-layout-effect@npm:1.1.0"
@@ -9026,6 +9168,21 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/427df10bb3c55de36afd6b9a749fb4b72b0f78840ae4abb5dda24aa09d653ede2d264c96a8030f58db353498f42b2bce929510c777004e250f7845b06c782bcf
+  languageName: node
+  linkType: hard
+
+"@radix-ui/react-use-layout-effect@npm:1.1.8":
+  version: 1.1.8
+  resolution: "@radix-ui/react-use-layout-effect@npm:1.1.8"
+  dependencies:
+    "@radix-ui/utils": "npm:0.0.8"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/9940c6f94d0348263cd53c93f33ad1fc2b143d06410215048055f4381bc6cead2c822483c4ae3f8448605287dee5de541374c5db5c027a0c62d9fc19a706daeb
   languageName: node
   linkType: hard
 
@@ -9158,6 +9315,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-use-size@npm:1.1.10":
+  version: 1.1.10
+  resolution: "@radix-ui/react-use-size@npm:1.1.10"
+  dependencies:
+    "@radix-ui/react-use-layout-effect": "npm:1.1.8"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/84fa634fe2864a82a4350f6c60fe7bb603802510c3387a4db26d78abf8346336cce25a1396546b97dbefd89c269fcb39d89f2cb7e65b9307734f73030a47670a
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-use-size@npm:1.1.2":
   version: 1.1.2
   resolution: "@radix-ui/react-use-size@npm:1.1.2"
@@ -9285,6 +9457,27 @@ __metadata:
   version: 1.1.3
   resolution: "@radix-ui/rect@npm:1.1.3"
   checksum: 10c0/9396d6c4dbd8da51c0bef7481e1e46e7f371e27cc6a55c1079e854f3aa9f7dd89e02d98cc36e861e8d43fbb775eb76b06bdf5879fa12f25116bea676af2926da
+  languageName: node
+  linkType: hard
+
+"@radix-ui/utils@npm:0.0.8":
+  version: 0.0.8
+  resolution: "@radix-ui/utils@npm:0.0.8"
+  peerDependencies:
+    "@types/react": "*"
+    "@types/react-dom": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    "@types/react-dom":
+      optional: true
+    react:
+      optional: true
+    react-dom:
+      optional: true
+  checksum: 10c0/863ee079bb7925933d33d8ff8042e093a7a8131c4a7e644aaac046fd702f723c7426b10b3f76545ee0c0be0c04cade349672e660d367c4cdae1f76b28a47d52f
   languageName: node
   linkType: hard
 
@@ -11323,7 +11516,7 @@ __metadata:
     "@radix-ui/react-alert-dialog": "npm:^1.1.15"
     "@radix-ui/react-aspect-ratio": "npm:^1.0.3"
     "@radix-ui/react-avatar": "npm:^1.0.4"
-    "@radix-ui/react-checkbox": "npm:^1.0.4"
+    "@radix-ui/react-checkbox": "npm:^1.4.8"
     "@radix-ui/react-context-menu": "npm:^2.1.5"
     "@radix-ui/react-dialog": "npm:^1.1.2"
     "@radix-ui/react-dropdown-menu": "npm:^2.0.6"

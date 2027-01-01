@@ -152,7 +152,7 @@
 		"drizzle-kit": "^0.31.5",
 		"patch-package": "^8.0.1",
 		"sf-symbols-typescript": "^2.2.0",
-		"tsx": "^4.23.12",
+		"tsx": "^4.23.16",
 		"typescript": "^6.0.3",
 		"vitest": "^5.1.2"
 	},

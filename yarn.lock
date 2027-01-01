@@ -11518,7 +11518,7 @@ __metadata:
     expo-glass-effect: "npm:~58.0.5"
     expo-haptics: "npm:~58.0.7"
     expo-image-manipulator: "npm:~58.0.16"
-    expo-keep-awake: "npm:~58.0.3"
+    expo-keep-awake: "npm:~58.0.4"
     expo-linking: "npm:~58.0.15"
     expo-localization: "npm:~58.0.5"
     expo-location: "npm:~58.0.20"
@@ -17577,6 +17577,16 @@ __metadata:
     expo: "*"
     react: "*"
   checksum: 10c0/94a1d1bc430b09c479b2d18034c49f8c807d98e697ed19642fc67128904489c82e58dc862fece3e85620f475b0cd1d9498dec5ba49267d5a31ae1589fd9a6b2b
+  languageName: node
+  linkType: hard
+
+"expo-keep-awake@npm:~58.0.4":
+  version: 58.0.4
+  resolution: "expo-keep-awake@npm:58.0.4"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+  checksum: 10c0/81b9e3c964ef4c154f7593a8f39f52397793d747e5d43d51c8ecf454cdc1202ad109a6063694a148057334531acbc1968848eb8a3556ae82e20a017e15d77791
   languageName: node
   linkType: hard
 

@@ -4874,12 +4874,12 @@ export type StumpConfig = {
    * logs will be stored in the config_dir
    */
   logDir?: Maybe<Scalars['String']['output']>;
-  /** The maximum number of pooled Postgres connections (default: 32) */
-  maxDbConnections: Scalars['Int']['output'];
   /** The maximum size in bytes of a file upload */
   maxFileUploadSize: Scalars['Int']['output'];
   /** The maximum size in bytes of an image upload */
   maxImageUploadSize: Scalars['Int']['output'];
+  /** The maximum number of pooled Postgres connections (default: 32). Ignored for SQLite */
+  maxPostgresDbConnections: Scalars['Int']['output'];
   /**
    * A multiplier applied to the number of logical CPUs to derive the default scanner concurrency
    * limit. Increasing can speed things up but will increase resource usage

@@ -3580,8 +3580,8 @@ type StumpConfig {
 	sequential scan
 	"""
 	scanSeriesConcurrency: Int!
-	"The maximum number of pooled Postgres connections (default: 32)"
-	maxDbConnections: Int!
+	"The maximum number of pooled Postgres connections (default: 32). Ignored for SQLite"
+	maxPostgresDbConnections: Int!
 	"The maximum size in bytes of an image upload"
 	maxImageUploadSize: Int!
 	"""

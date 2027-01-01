@@ -140,9 +140,9 @@ pub struct StumpConfig {
 	#[setting(default = 8)]
 	pub scan_series_concurrency: usize,
 
-	/// The maximum number of pooled Postgres connections (default: 32)
+	/// The maximum number of pooled Postgres connections (default: 32). Ignored for SQLite
 	#[setting(default = 32)]
-	pub max_db_connections: u32,
+	pub max_postgres_db_connections: u32,
 
 	/// The maximum size in bytes of an image upload
 	#[setting(default = DEFAULT_UPLOAD_SIZE)]

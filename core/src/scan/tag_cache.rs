@@ -53,7 +53,7 @@ impl TagCache {
 			let tag_cols = tag::Column::iter().count();
 			let batch_size = database::get_insert_batch_size(tag_cols);
 			for chunk in missing.chunks(batch_size) {
-				// Series are scanned concurrently, so another task may insert the same tag
+				// Series might be scanned concurrently, so another task may insert the same tag
 				// between the lookup above and this insert
 				tag::Entity::insert_many(chunk.to_vec())
 					.on_conflict_do_nothing_on([tag::Column::Name])

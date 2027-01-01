@@ -3293,6 +3293,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo/schema-utils@npm:^58.0.3":
+  version: 58.0.3
+  resolution: "@expo/schema-utils@npm:58.0.3"
+  checksum: 10c0/04ff722de2158d3961183e4e58088a8abaa7348ad249b1bccd47e5569148f9fe8a7fbafdab03c1485d76270158038f1a01ce7495b6d68d7a9f7cdd70d3a69292
+  languageName: node
+  linkType: hard
+
 "@expo/sdk-runtime-versions@npm:^1.0.1":
   version: 1.0.1
   resolution: "@expo/sdk-runtime-versions@npm:1.0.1"
@@ -11508,7 +11515,7 @@ __metadata:
     expo-auth-session: "npm:~58.0.16"
     expo-blur: "npm:~58.0.5"
     expo-brightness: "npm:~58.0.2"
-    expo-build-properties: "npm:~58.0.11"
+    expo-build-properties: "npm:~58.0.12"
     expo-constants: "npm:~58.0.14"
     expo-crypto: "npm:~58.0.7"
     expo-dev-client: "npm:~58.0.17"
@@ -17404,16 +17411,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"expo-build-properties@npm:~58.0.11":
-  version: 58.0.11
-  resolution: "expo-build-properties@npm:58.0.11"
+"expo-build-properties@npm:~58.0.12":
+  version: 58.0.12
+  resolution: "expo-build-properties@npm:58.0.12"
   dependencies:
-    "@expo/schema-utils": "npm:^58.0.2"
+    "@expo/schema-utils": "npm:^58.0.3"
     resolve-from: "npm:^5.0.0"
     semver: "npm:^7.7.4"
   peerDependencies:
     expo: "*"
-  checksum: 10c0/80fc143ed7c0e1faa034ffdcddc7c18d88d253e136c4fb6f7332a2246bcd20600d1461b4211d92531c82a23dfb3fbdadb91d970af3b358ec1afbed882ee9f586
+  checksum: 10c0/a1d0ccc688daf412d2b26538f6b799963136bfb6a5230c39fb9c679df2e13ec8fddf535af7fcabec566a696fb7495df53e1d1bb4e3374aa0b93e0d17bf8462e7
   languageName: node
   linkType: hard
 

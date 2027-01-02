@@ -32,6 +32,7 @@ use crate::{
 		refresh_series, remove_series_thumbnails, resolve_series_membership,
 	},
 	scan::{
+		failures::{self, NewScanFailure},
 		options::{BookVisitOperation, BookVisitResult, CustomVisitResult},
 		tag_cache::TagCache,
 		utils::{BuiltEntityFutures, MAX_INSERT_CHUNK_SIZE},
@@ -125,6 +126,7 @@ pub(crate) async fn update_media(
 		metadata,
 		tags,
 	}: MediaDraft,
+	tag_cache: &TagCache,
 ) -> CoreResult<media::Model> {
 	let updated_media = media.update(txn).await?;
 
@@ -141,81 +143,93 @@ pub(crate) async fn update_media(
 			.await?;
 	}
 
-	ensure_tags_linked(txn, &updated_media.id, &tags).await?;
+	ensure_tags_linked(txn, &updated_media.id, &tags, tag_cache).await?;
 
 	Ok(updated_media)
 }
 
 /// Ensures each tag name in `tag_names` exists in the `tags` table and is linked to
-/// the media record, without overwriting existing links
+/// the media record, without overwriting existing links.
+///
+/// Tag IDs are taken from `tag_cache`. Callers build it with [`TagCache::build`] before opening
+/// the transaction, which creates the tags outside of it. Names missing from the cache are
+/// looked up, and created if needed, within the transaction
 pub(crate) async fn ensure_tags_linked(
 	txn: &DatabaseTransaction,
 	media_id: &str,
 	tag_names: &[String],
+	tag_cache: &TagCache,
 ) -> CoreResult<()> {
-	let desired: HashSet<String> = tag_names
+	let desired: HashSet<&str> = tag_names
 		.iter()
+		.map(String::as_str)
 		.filter(|n| !n.is_empty())
-		.cloned()
 		.collect();
 	if desired.is_empty() {
 		return Ok(());
 	}
 
-	let already_linked: Vec<tag::Model> =
-		tag::Entity::find_for_media_id(media_id).all(txn).await?;
-	let already_linked_names: HashSet<&str> =
-		already_linked.iter().map(|t| t.name.as_str()).collect();
+	let mut tag_ids = HashSet::with_capacity(desired.len());
+	let mut uncached = Vec::new();
+	for name in desired {
+		match tag_cache.get(name) {
+			Some(id) => {
+				tag_ids.insert(id);
+			},
+			None => uncached.push(name.to_string()),
+		}
+	}
 
-	let to_link: Vec<String> = desired
+	if !uncached.is_empty() {
+		let existing: Vec<tag::Model> = tag::Entity::find()
+			.filter(tag::Column::Name.is_in(uncached.clone()))
+			.all(txn)
+			.await?;
+		let existing_names: HashSet<&str> =
+			existing.iter().map(|t| t.name.as_str()).collect();
+		let to_create: Vec<tag::ActiveModel> = uncached
+			.iter()
+			.filter(|n| !existing_names.contains(n.as_str()))
+			.map(|name| tag::ActiveModel {
+				name: Set(name.clone()),
+				..Default::default()
+			})
+			.collect();
+		tag_ids.extend(existing.iter().map(|t| t.id));
+		if !to_create.is_empty() {
+			let created = tag::Entity::insert_many(to_create)
+				.exec_with_returning(txn)
+				.await?;
+			tag_ids.extend(created.iter().map(|t| t.id));
+		}
+	}
+
+	let already_linked: HashSet<i32> = media_tag::Entity::find()
+		.select_only()
+		.column(media_tag::Column::TagId)
+		.filter(media_tag::Column::MediaId.eq(media_id))
+		.into_tuple::<i32>()
+		.all(txn)
+		.await?
 		.into_iter()
-		.filter(|n| !already_linked_names.contains(n.as_str()))
 		.collect();
-	if to_link.is_empty() {
+
+	let mut new_link_ids: Vec<i32> =
+		tag_ids.difference(&already_linked).copied().collect();
+	if new_link_ids.is_empty() {
 		return Ok(());
 	}
+	new_link_ids.sort_unstable();
 
-	let existing_unlinked: Vec<tag::Model> = tag::Entity::find()
-		.filter(tag::Column::Name.is_in(to_link.clone()))
-		.all(txn)
-		.await?;
-	let existing_unlinked_names: HashSet<&str> =
-		existing_unlinked.iter().map(|t| t.name.as_str()).collect();
-
-	let to_create: Vec<tag::ActiveModel> = to_link
-		.iter()
-		.filter(|n| !existing_unlinked_names.contains(n.as_str()))
-		.map(|name| tag::ActiveModel {
-			name: Set(name.clone()),
+	media_tag::Entity::insert_many(new_link_ids.into_iter().map(|tag_id| {
+		media_tag::ActiveModel {
+			media_id: Set(media_id.to_string()),
+			tag_id: Set(tag_id),
 			..Default::default()
-		})
-		.collect();
-
-	let created = if to_create.is_empty() {
-		Vec::new()
-	} else {
-		tag::Entity::insert_many(to_create)
-			.exec_with_returning(txn)
-			.await?
-	};
-
-	let new_link_ids: Vec<i32> = existing_unlinked
-		.iter()
-		.map(|t| t.id)
-		.chain(created.iter().map(|t| t.id))
-		.collect();
-
-	if !new_link_ids.is_empty() {
-		media_tag::Entity::insert_many(new_link_ids.into_iter().map(|tag_id| {
-			media_tag::ActiveModel {
-				media_id: Set(media_id.to_string()),
-				tag_id: Set(tag_id),
-				..Default::default()
-			}
-		}))
-		.exec(txn)
-		.await?;
-	}
+		}
+	}))
+	.exec(txn)
+	.await?;
 
 	Ok(())
 }
@@ -293,6 +307,8 @@ async fn build_media(
 	worker_ctx: &JobContext,
 ) -> (VecDeque<MediaDraft>, Vec<JobExecuteLog>) {
 	let mut logs = vec![];
+	let mut failed = vec![];
+	let library_id = library_config.library_id.clone();
 	let book_count = paths.len();
 	let concurrency = worker_ctx.apalis_state.config.cpu_concurrency_limit();
 	tracing::debug!(book_count, concurrency, "Processing media");
@@ -315,6 +331,10 @@ async fn build_media(
 					},
 					Err((error, path)) => {
 						tracing::error!(error = ?error, ?path, "Failed to build book");
+						failed.push(NewScanFailure::from_error(
+							path.clone(),
+							&error.to_string(),
+						));
 						logs.push(
 							JobExecuteLog::error(format!(
 								"Failed to build book: {:?}",
@@ -351,6 +371,7 @@ async fn build_media(
 			},
 			Err((error, path)) => {
 				tracing::error!(error = ?error, ?path, "Failed to build book");
+				failed.push(NewScanFailure::from_error(path.clone(), &error.to_string()));
 				logs.push(
 					JobExecuteLog::error(format!(
 						"Failed to build book: {:?}",
@@ -368,6 +389,10 @@ async fn build_media(
 	let success_count = books.len();
 	let error_count = logs.len();
 	tracing::debug!(elapsed = ?start.elapsed(), success_count, error_count, "Built books from disk");
+
+	if let Some(library_id) = library_id.as_deref() {
+		failures::record(worker_ctx.conn(), library_id, failed).await;
+	}
 
 	(books, logs)
 }
@@ -491,6 +516,7 @@ async fn insert_media(
 pub(crate) async fn handle_book_visit_operation(
 	txn: &DatabaseTransaction,
 	result: BookVisitResult,
+	tag_cache: &TagCache,
 ) -> CoreResult<()> {
 	match result {
 		BookVisitResult::Custom(custom) => {
@@ -511,7 +537,7 @@ pub(crate) async fn handle_book_visit_operation(
 					)
 					.exec_with_returning(txn)
 					.await?;
-				ensure_tags_linked(txn, &custom.id, &tags).await?;
+				ensure_tags_linked(txn, &custom.id, &tags, tag_cache).await?;
 
 				tracing::trace!(?upserted_meta, "Metadata upserted");
 			}
@@ -528,7 +554,7 @@ pub(crate) async fn handle_book_visit_operation(
 			}
 		},
 		BookVisitResult::Built(book) => {
-			let updated_media = update_media(txn, *book).await?;
+			let updated_media = update_media(txn, *book, tag_cache).await?;
 			tracing::trace!(?updated_media, "Book updated");
 		},
 	}
@@ -541,6 +567,7 @@ async fn persist_visit_chunk(
 	library_id: &str,
 	organization_mode: OrganizationMode,
 	mut results: Vec<BookVisitResult>,
+	tag_cache: &TagCache,
 ) -> CoreResult<(u64, Vec<String>)> {
 	let mut created_series = 0;
 	let mut touched_series = Vec::new();
@@ -595,7 +622,7 @@ async fn persist_visit_chunk(
 		}
 	}
 	for result in results {
-		handle_book_visit_operation(txn, result).await?;
+		handle_book_visit_operation(txn, result, tag_cache).await?;
 	}
 	let thumbnails = refresh_series(txn, touched_series).await?;
 	Ok((created_series, thumbnails))
@@ -765,6 +792,7 @@ pub(crate) async fn visit_and_update_media(
 	params: Vec<(PathBuf, BookVisitOperation)>,
 ) -> Result<MediaOperationOutput, JobError> {
 	let mut output = MediaOperationOutput::default();
+	let mut visit_failed = vec![];
 
 	if params.is_empty() {
 		tracing::trace!("No media to visit?");
@@ -832,6 +860,10 @@ pub(crate) async fn visit_and_update_media(
 						build_results.push_back(result);
 					},
 					Err((error, path)) => {
+						visit_failed.push(NewScanFailure::from_error(
+							PathBuf::from(&path),
+							&error.to_string(),
+						));
 						output.logs.push(
 							JobExecuteLog::error(format!(
 								"Failed to handle book: {:?}",
@@ -871,6 +903,10 @@ pub(crate) async fn visit_and_update_media(
 				build_results.push_back(result);
 			},
 			Err((error, path)) => {
+				visit_failed.push(NewScanFailure::from_error(
+					PathBuf::from(&path),
+					&error.to_string(),
+				));
 				output.logs.push(
 					JobExecuteLog::error(format!(
 						"Failed to handle book: {:?}",
@@ -889,7 +925,26 @@ pub(crate) async fn visit_and_update_media(
 	let error_count = output.logs.len();
 	tracing::debug!(elapsed = ?start.elapsed(), success_count, error_count, "Handled books from disk");
 
+	if let Some(library_id) = library_config.library_id.as_deref() {
+		failures::record(worker_ctx.conn(), library_id, visit_failed).await;
+	}
+
 	worker_ctx.report_progress(JobProgress::msg("Updating media in database"));
+	// Create missing tags up front, outside of the per-book transactions. Inside them the new
+	// tag rows stay locked until commit, and concurrently scanned series deadlock on shared tags
+	let visit_tag_names: HashSet<String> = build_results
+		.iter()
+		.flat_map(|result| match result {
+			BookVisitResult::Built(draft) => draft.tags.clone(),
+			BookVisitResult::Custom(custom) => custom
+				.meta
+				.as_ref()
+				.and_then(|meta| meta.tags.clone())
+				.unwrap_or_default(),
+		})
+		.filter(|name| !name.is_empty())
+		.collect();
+	let tag_cache = TagCache::build(conn, visit_tag_names).await?;
 	let task_count = build_results.len() as i32;
 	let start = Instant::now();
 
@@ -910,6 +965,7 @@ pub(crate) async fn visit_and_update_media(
 			library_id,
 			library_config.organization_mode,
 			chunk,
+			&tag_cache,
 		)
 		.await
 		{
@@ -994,7 +1050,7 @@ mod tests {
 		});
 
 		let txn = db.begin().await.unwrap();
-		handle_book_visit_operation(&txn, original_visit)
+		handle_book_visit_operation(&txn, original_visit, &TagCache::default())
 			.await
 			.expect("first upsert should not fail");
 		txn.commit().await.unwrap();
@@ -1018,7 +1074,7 @@ mod tests {
 		});
 
 		let txn = db.begin().await.unwrap();
-		handle_book_visit_operation(&txn, subsequent_visit)
+		handle_book_visit_operation(&txn, subsequent_visit, &TagCache::default())
 			.await
 			.expect("second upsert should not fail");
 		txn.commit().await.unwrap();
@@ -1041,5 +1097,68 @@ mod tests {
 			"there should only be one metadata record for the media"
 		);
 		// ^ i.e., it should have entered the on_conflict upsert path
+	}
+
+	#[tokio::test]
+	async fn test_visit_links_cached_and_uncached_tags_once() {
+		let db = test_database().await;
+
+		let library = fake_data::Library::default().insert(&db).await;
+		let series = fake_data::Series {
+			library_id: Some(library.id.clone()),
+			..Default::default()
+		}
+		.insert(&db)
+		.await;
+		let media = fake_data::Media {
+			series_id: series.id.clone(),
+			..Default::default()
+		}
+		.insert(&db)
+		.await;
+
+		let tag_cache = TagCache::build(
+			&db,
+			HashSet::from(["action".to_string(), "drama".to_string()]),
+		)
+		.await
+		.expect("tag cache should build");
+
+		let visit = || {
+			BookVisitResult::Custom(CustomVisitResult {
+				id: media.id.clone(),
+				meta: Some(Box::new(ProcessedMediaMetadata {
+					// "comedy" is not in the cache and has to be created in the transaction
+					tags: Some(vec![
+						"action".to_string(),
+						"drama".to_string(),
+						"comedy".to_string(),
+					]),
+					..Default::default()
+				})),
+				hashes: None,
+			})
+		};
+
+		for _ in 0..2 {
+			let txn = db.begin().await.unwrap();
+			handle_book_visit_operation(&txn, visit(), &tag_cache)
+				.await
+				.expect("visit should not fail");
+			txn.commit().await.unwrap();
+		}
+
+		let mut linked: Vec<String> = tag::Entity::find_for_media_id(&media.id)
+			.all(&db)
+			.await
+			.expect("query failed")
+			.into_iter()
+			.map(|t| t.name)
+			.collect();
+		linked.sort();
+		assert_eq!(linked, vec!["action", "comedy", "drama"]);
+
+		let tag_count = tag::Entity::find().count(&db).await.expect("count failed");
+		assert_eq!(tag_count, 3, "each tag should exist once");
 	}
 }

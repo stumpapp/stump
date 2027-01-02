@@ -27,6 +27,7 @@ use crate::{
 	utils::db_statement,
 };
 use models::shared::enums::UserPermission;
+use stump_core::scan::failures::{self, ScanFailure};
 
 #[derive(Default)]
 pub struct LibraryQuery;
@@ -208,6 +209,17 @@ impl LibraryQuery {
 			.and_then(|(_visit, library)| library.map(Library::from));
 
 		Ok(last_visited)
+	}
+
+	/// Files of a library which the scanner could not read, e.g. broken downloads
+	#[graphql(guard = "PermissionGuard::one(UserPermission::ManageLibrary)")]
+	async fn library_scan_failures(
+		&self,
+		ctx: &Context<'_>,
+		library_id: ID,
+	) -> Result<Vec<ScanFailure>> {
+		let conn = ctx.data::<CoreContext>()?.conn.as_ref();
+		Ok(failures::list(conn, library_id.as_str()).await?)
 	}
 
 	#[graphql(guard = "PermissionGuard::one(UserPermission::ManageLibrary)")]

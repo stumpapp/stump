@@ -69,7 +69,7 @@ pub struct WalkerCtx {
 	pub options: ScanOptions,
 	/// Stored directory mtimes, loaded at scan start to be used for
 	/// short-circuiting directories that have not been modified since the last scan
-	pub dir_mtimes: HashMap<String, u64>,
+	pub dir_mtimes: Arc<HashMap<String, u64>>,
 	/// The series ID for this walk, if scoped to a specific series
 	pub series_id: Option<String>,
 	pub library_id: Option<String>,
@@ -107,6 +107,21 @@ impl WalkedLibrary {
 			..Default::default()
 		}
 	}
+}
+
+/// Splits new files into supported and unsupported ones by reading their start. The walk
+/// trusts archive extensions, so each new file is checked by content once. A broken download
+/// which is a single JPEG named .cbz is then still ignored as before
+async fn partition_by_content(
+	paths: Vec<PathBuf>,
+) -> CoreResult<(Vec<PathBuf>, Vec<PathBuf>)> {
+	tokio::task::spawn_blocking(move || {
+		paths
+			.into_iter()
+			.partition(|path| path.is_supported_content())
+	})
+	.await
+	.map_err(|e| CoreError::InternalError(format!("Content check panicked: {e}")))
 }
 
 pub async fn walk_library(
@@ -148,7 +163,9 @@ pub async fn walk_library(
 				// which allows us to add it as a series when there are media items in it
 				.min_depth(0)
 				.into_iter()
-				.filter_entry(|e| e.path().is_dir())
+				// The type from the directory listing needs no stat call per file. The walker
+				// does not follow links, so this only differs for symlinks, which it skips anyway
+				.filter_entry(|e| e.file_type().is_dir())
 				.filter_map(Result::ok)
 				.partition_map(|entry| {
 					let entry_path = entry.path();
@@ -421,7 +438,7 @@ pub async fn walk_series(
 					Some(Ok(entry)) => {
 						let entry_path = entry.path();
 
-						if entry_path.is_dir() {
+						if entry.file_type().is_dir() {
 							let path_str = entry_path.to_string_lossy().into_owned();
 							seen_directories += 1;
 							if path_str != root_str
@@ -616,6 +633,8 @@ pub async fn walk_series(
 		.map(|(_, media)| media.id)
 		.collect::<Vec<String>>();
 
+	let (media_to_create, unsupported) = partition_by_content(media_to_create).await?;
+	let ignored_files = ignored_files + unsupported.len() as u64;
 	let to_create = media_to_create.len();
 	tracing::trace!(to_create, "Found media to create");
 
@@ -800,6 +819,8 @@ pub async fn walk_oneshots(
 		});
 	// ^ to_create = series+media pair, remaining_paths = media check for visit (mtimes)
 
+	let (to_create, unsupported) = partition_by_content(to_create).await?;
+
 	// TODO: selection to reduce query
 	let existing_books = media::Entity::find()
 		.filter(
@@ -862,7 +883,7 @@ pub async fn walk_oneshots(
 
 	Ok(WalkedOneshots {
 		seen_files: (to_create.len() + book_operations.len()) as u64,
-		ignored_files: ignored_files.len() as u64,
+		ignored_files: (ignored_files.len() + unsupported.len()) as u64,
 		to_create,
 		book_operations,
 		pending_oneshot_conversions,

@@ -42,6 +42,7 @@ mod m20261006_152724_journal_entries;
 mod m20261006_225247_reading_devices;
 mod m20261025_235745_drop_navigation_user_prefs;
 mod m20261208_192120_roles_to_integers;
+mod m20261225_000000_scan_performance_indexes;
 
 /// Forces every migration to run inside a transaction, which is not needed for
 /// postgres (since it already does) and is primarily for sqlite. This is a
@@ -119,6 +120,7 @@ impl MigratorTrait for Migrator {
 			Box::new(m20260930_000001_virtual_series::Migration),
 			Box::new(m20260930_000002_organization_mode::Migration),
 			Box::new(m20261208_192120_roles_to_integers::Migration),
+			Box::new(m20261225_000000_scan_performance_indexes::Migration),
 		];
 
 		// TODO(sea-orm): remove along with `Transactional` band-aid

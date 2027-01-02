@@ -1,6 +1,7 @@
 use std::{
-	collections::{HashMap, VecDeque},
+	collections::VecDeque,
 	path::{Path, PathBuf},
+	sync::Arc,
 };
 
 use async_graphql::SimpleObject;
@@ -166,7 +167,7 @@ impl JobLifecycle for SeriesScanJob {
 				ignore_rules,
 				max_depth,
 				options: self.options,
-				dir_mtimes: HashMap::new(),
+				dir_mtimes: Arc::default(),
 				series_id: Some(self.id.clone()),
 				library_id: None,
 				oneshots_directory: None, // not needed for series-level task

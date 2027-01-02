@@ -4878,6 +4878,8 @@ export type StumpConfig = {
   maxFileUploadSize: Scalars['Int']['output'];
   /** The maximum size in bytes of an image upload */
   maxImageUploadSize: Scalars['Int']['output'];
+  /** The maximum number of pooled Postgres connections (default: 32). Ignored for SQLite */
+  maxPostgresDbConnections: Scalars['Int']['output'];
   /**
    * A multiplier applied to the number of logical CPUs to derive the default scanner concurrency
    * limit. Increasing can speed things up but will increase resource usage
@@ -4905,6 +4907,13 @@ export type StumpConfig = {
   prettyLogs: Scalars['Boolean']['output'];
   /** The time in seconds that a refresh token will be valid for */
   refreshTokenTtl: Scalars['Int']['output'];
+  /**
+   * How many series a library scan processes at the same time, on Postgres only. SQLite
+   * allows a single writer, so scans there always process one series at a time. Each series
+   * still builds its books concurrently (see `parallelism_multiplier`). 1 restores the old
+   * sequential scan
+   */
+  scanSeriesConcurrency: Scalars['Int']['output'];
   /** The time in seconds that a login session will be valid for */
   sessionTtl: Scalars['Int']['output'];
   /** Whether to trust proxy headers for determining client IP and scheme (e.g., X-Forwarded-For) */
